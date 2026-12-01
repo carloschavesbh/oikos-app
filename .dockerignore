@@ -1,0 +1,16 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+rea/
+scratch/
+*.db
+*.sqlite3
+*.zip
+projeto_consolidado.txt
+backups/
+backups_sync/
+.env
+.env.*
+!.env.example
