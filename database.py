@@ -25,8 +25,15 @@ except ImportError:
     pass
 
 
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 DATABASE_URL = os.getenv("DATABASE_URL")
 DATABASE_URL_POOLED = os.getenv("DATABASE_URL_POOLED") or DATABASE_URL
+
+if APP_ENV == "production" and (not DATABASE_URL or not DATABASE_URL.startswith("postgres")):
+    raise RuntimeError(
+        "ERRO CRÍTICO: APP_ENV=production exige DATABASE_URL PostgreSQL definida. "
+        "Fallback para SQLite local é bloqueado em produção para evitar perda de dados."
+    )
 
 # Determina o motor ativo
 DB_ENGINE = "postgresql" if (DATABASE_URL and DATABASE_URL.startswith("postgres")) else "sqlite"
