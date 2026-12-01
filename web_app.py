@@ -5243,9 +5243,9 @@ async def pagina_planejamento(
 
     # Descontos da tabela veiculo_abastecimentos (Economia 99 Abastece, SouTag, Shell Box, etc.)
     cur.execute("""
-        SELECT COALESCE(SUM(desconto), 0) as total_descontos_abast
+        SELECT COALESCE(SUM(CAST(NULLIF(TRIM(CAST(desconto AS TEXT)), '') AS NUMERIC)), 0) as total_descontos_abast
         FROM veiculo_abastecimentos
-        WHERE SUBSTR(data, 1, 10) BETWEEN ? AND ? AND desconto > 0
+        WHERE SUBSTR(data, 1, 10) BETWEEN ? AND ? AND CAST(NULLIF(TRIM(CAST(desconto AS TEXT)), '') AS NUMERIC) > 0
     """, (inicio_mes, fim_mes))
     row_ab_desc = cur.fetchone()
     total_descontos_abast = round(float(row_ab_desc[0]), 2) if row_ab_desc else 0.0
@@ -5284,7 +5284,7 @@ async def pagina_planejamento(
     cur.execute("""
         SELECT id, data, combustivel, litros, preco_litro, valor_pago, desconto, app_desconto, posto, conta
         FROM veiculo_abastecimentos
-        WHERE SUBSTR(data, 1, 10) BETWEEN ? AND ? AND desconto > 0
+        WHERE SUBSTR(data, 1, 10) BETWEEN ? AND ? AND CAST(NULLIF(TRIM(CAST(desconto AS TEXT)), '') AS NUMERIC) > 0
         ORDER BY data DESC, id DESC
     """, (inicio_mes, fim_mes))
     rows_ab = cur.fetchall()
