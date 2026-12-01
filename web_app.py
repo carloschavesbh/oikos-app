@@ -100,6 +100,115 @@ async def adicionar_server_timing(request: Request, call_next):
         print(f"[Server-Timing] {request.method} {request.url.path} -> {dur_ms}ms", flush=True)
     return response
 
+
+_AUTH_ROTAS_PUBLICAS = ("/healthz", "/login", "/logout", "/manifest.json", "/sw.js", "/favicon.ico")
+
+
+def _verificar_senha_oikos(senha_digitada: str) -> bool:
+    import hashlib, hmac
+    hash_env = os.getenv("OIKOS_PASSWORD_HASH", "").strip()
+    pass_env = os.getenv("OIKOS_PASSWORD", "").strip()
+    if hash_env:
+        # Formato esperado: pbkdf2_sha256$<salt>$<hex> ou sha256$<hex> ou hex puro
+        if hash_env.startswith("pbkdf2_sha256$"):
+            partes = hash_env.split("$")
+            if len(partes) == 3:
+                dk = hashlib.pbkdf2_hmac("sha256", senha_digitada.encode("utf-8"), partes[1].encode("utf-8"), 100_000).hex()
+                return hmac.compare_digest(dk, partes[2])
+        calc = hashlib.sha256(senha_digitada.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(calc, hash_env)
+    if pass_env:
+        h_env = hashlib.sha256(pass_env.encode("utf-8")).hexdigest()
+        h_dig = hashlib.sha256(senha_digitada.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(h_dig, h_env)
+    return False
+
+
+def _assinar_sessao(usuario: str) -> str:
+    import hmac, hashlib
+    secret = (os.getenv("OIKOS_SESSION_SECRET") or os.getenv("OIKOS_PASSWORD_HASH") or os.getenv("OIKOS_PASSWORD") or "oikos-dev-secret").encode("utf-8")
+    sig = hmac.new(secret, usuario.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{usuario}:{sig}"
+
+
+def _validar_cookie_sessao(cookie_val: Optional[str]) -> bool:
+    import hmac
+    if not cookie_val or ":" not in cookie_val:
+        return False
+    usuario, _ = cookie_val.split(":", 1)
+    esperado = _assinar_sessao(usuario)
+    return hmac.compare_digest(cookie_val, esperado)
+
+
+@app.middleware("http")
+async def exigir_autenticacao_oikos(request: Request, call_next):
+    user_env = os.getenv("OIKOS_USER", "").strip()
+    tem_credencial = bool(user_env and (os.getenv("OIKOS_PASSWORD_HASH") or os.getenv("OIKOS_PASSWORD")))
+    if not tem_credencial:
+        return await call_next(request)
+
+    path = request.url.path
+    if path in _AUTH_ROTAS_PUBLICAS or path.startswith("/static/") or path.startswith("/imagem/"):
+        return await call_next(request)
+
+    cookie_val = request.cookies.get("oikos_session")
+    if _validar_cookie_sessao(cookie_val):
+        return await call_next(request)
+
+    if path.startswith("/api/") or "application/json" in request.headers.get("accept", ""):
+        return JSONResponse(status_code=401, content={"sucesso": False, "erro": "Não autenticado."})
+    return RedirectResponse(url="/login", status_code=302)
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    """Healthcheck leve para Docker/Coolify sem consultar o banco."""
+    return {"status": "ok"}
+
+
+@app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+def pagina_login(request: Request, erro: Optional[str] = None):
+    msg_erro = '<p class="text-xs text-rose-400 font-semibold text-center">Usuário ou senha inválidos.</p>' if erro else ""
+    return HTMLResponse(f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login • Oikos</title><script src="https://cdn.tailwindcss.com"></script></head>
+<body class="bg-[#0e0e0e] text-white min-h-screen flex items-center justify-center p-4">
+  <form method="post" action="/login" class="bg-[#171717] border border-[#262626] p-6 rounded-2xl w-full max-w-sm space-y-4 shadow-2xl">
+    <div class="text-center"><h1 class="text-xl font-black tracking-tight">OIKOS</h1><p class="text-xs text-slate-400">Acesso Restrito</p></div>
+    {msg_erro}
+    <div><label class="block text-xs font-bold text-slate-300 mb-1">Usuário</label>
+    <input type="text" name="username" required autofocus class="w-full px-3 py-2 rounded-xl bg-[#212121] border border-[#2e2e2e] text-sm text-white"></div>
+    <div><label class="block text-xs font-bold text-slate-300 mb-1">Senha</label>
+    <input type="password" name="password" required class="w-full px-3 py-2 rounded-xl bg-[#212121] border border-[#2e2e2e] text-sm text-white"></div>
+    <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm text-white cursor-pointer">Entrar</button>
+  </form>
+</body></html>""")
+
+
+@app.post("/login", include_in_schema=False)
+async def fazer_login(username: str = Form(...), password: str = Form(...)):
+    user_env = os.getenv("OIKOS_USER", "").strip()
+    if username.strip() == user_env and _verificar_senha_oikos(password):
+        resp = RedirectResponse(url="/", status_code=302)
+        eh_prod = os.getenv("APP_ENV", "").strip().lower() == "production"
+        resp.set_cookie(
+            key="oikos_session",
+            value=_assinar_sessao(username.strip()),
+            httponly=True,
+            secure=eh_prod,
+            samesite="lax",
+            max_age=60 * 60 * 24 * 30,
+        )
+        return resp
+    return RedirectResponse(url="/login?erro=1", status_code=302)
+
+
+@app.post("/logout", include_in_schema=False)
+def fazer_logout():
+    resp = RedirectResponse(url="/login", status_code=302)
+    resp.delete_cookie("oikos_session")
+    return resp
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Garante que nenhum erro interno derrube o FastAPI ou cause tela branca sem tratamento."""
