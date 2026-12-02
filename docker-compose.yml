@@ -3,11 +3,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    env_file:
-      - .env
     environment:
       - TZ=America/Sao_Paulo
       - APP_ENV=production
+      - DATABASE_URL=${DATABASE_URL}
+      - DATABASE_URL_POOLED=${DATABASE_URL_POOLED}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - MP_TOKEN_FERNANDA=${MP_TOKEN_FERNANDA:-}
+      - OIKOS_USER=${OIKOS_USER:-}
+      - OIKOS_PASSWORD=${OIKOS_PASSWORD:-}
+      - OIKOS_PASSWORD_HASH=${OIKOS_PASSWORD_HASH:-}
+      - OIKOS_SESSION_SECRET=${OIKOS_SESSION_SECRET:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
