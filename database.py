@@ -392,7 +392,17 @@ class PostgresConnectionWrapper:
             return False
 
     def cursor(self) -> PostgresCursorWrapper:
-        return PostgresCursorWrapper(self._conn.cursor(), self._conn, wrapper=self)
+        import psycopg2
+        if self._conn is None or self._conn.closed != 0:
+            self._reconectar()
+        try:
+            raw_cur = self._conn.cursor()
+        except (psycopg2.InterfaceError, psycopg2.OperationalError):
+            if self._reconectar():
+                raw_cur = self._conn.cursor()
+            else:
+                raise
+        return PostgresCursorWrapper(raw_cur, self._conn, wrapper=self)
 
     def execute(self, query: str, params: Any = None) -> PostgresCursorWrapper:
         cur = self.cursor()
