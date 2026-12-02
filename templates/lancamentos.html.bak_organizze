@@ -1,0 +1,2880 @@
+{% extends "base.html" %}
+
+{% block title %}Oikos | Finanças & Operação{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- CABEÇALHO & NAVEGAÇÃO DE MESES -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800/80">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">Extrato & Lançamentos</h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Gestão de transações mensais, baixas imediatas e novos registros.</p>
+    </div>
+
+    <!-- NAVEGADOR DE MESES COMPLETO -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Botão Mês Anterior [ ‹ ] -->
+      <a href="/lancamentos?mes={{ mes_ant }}&ano={{ ano_ant }}{% if ordem_atual %}&ordem={{ ordem_atual }}{% endif %}" 
+         title="Mês Anterior ({{ mes_ant }}/{{ ano_ant }})"
+         class="touch-target min-w-[36px] h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-base font-black border border-slate-200 dark:border-slate-700 transition active:scale-95 shadow-sm">
+        ‹
+      </a>
+
+      <!-- Mês/Ano Centralizado com Dropdown Rápido -->
+      <div class="relative inline-flex items-center">
+        <select onchange="navegarPeriodoComOrdem(this.value)" 
+                title="Saltar para outro mês"
+                class="appearance-none touch-target bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700/80 text-slate-900 dark:text-white text-xs sm:text-sm font-bold py-2 pl-3.5 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer transition">
+          {% for op in opcoes_periodo %}
+          <option value="{{ op.valor }}" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-white" {% if op.selecionado %}selected{% endif %}>
+            {{ op.label }}
+          </option>
+          {% endfor %}
+        </select>
+        <span class="pointer-events-none absolute right-3 text-[10px] text-slate-500 dark:text-slate-400">▼</span>
+      </div>
+
+      <!-- Botão Próximo Mês [ › ] -->
+      <a href="/lancamentos?mes={{ mes_prox }}&ano={{ ano_prox }}{% if ordem_atual %}&ordem={{ ordem_atual }}{% endif %}" 
+         title="Próximo Mês ({{ mes_prox }}/{{ ano_prox }})"
+         class="touch-target min-w-[36px] h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-base font-black border border-slate-200 dark:border-slate-700 transition active:scale-95 shadow-sm">
+        ›
+      </a>
+
+      <!-- Botão Rápido: Mês Atual (se não estiver no mês corrente) -->
+      {% if not eh_mes_atual %}
+      <a href="/lancamentos{% if ordem_atual %}?ordem={{ ordem_atual }}{% endif %}" 
+         title="Voltar ao Mês Atual"
+         class="touch-target inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold transition shadow-sm">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6.75 3v2.25M17.25 3v2.253M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 9v7.5"/></svg>
+        <span>Mês Atual</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- MINI CARDS RESUMO DO MÊS E SALDO EM CAIXA (MOBILE-FIRST) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full">
+    <!-- Card 1: Total Receitas -->
+    <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm w-full flex flex-col justify-between">
+      <div>
+        <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span> 
+          <span class="truncate">Total Receitas ({{ mes_nome }})</span>
+        </div>
+        <div class="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 truncate">
+          {{ total_receitas | moeda }}
+        </div>
+      </div>
+      <div class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">
+        Entradas no mês
+      </div>
+    </div>
+
+    <!-- Card 2: Total Despesas -->
+    <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm w-full flex flex-col justify-between">
+      <div>
+        <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span> 
+          <span class="truncate">Total Despesas ({{ mes_nome }})</span>
+        </div>
+        <div class="text-xl sm:text-2xl font-black text-rose-600 dark:text-rose-400 truncate">
+          {{ total_despesas | moeda }}
+        </div>
+      </div>
+      <div class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">
+        Saídas e compromissos
+      </div>
+    </div>
+
+    <!-- Card 3: Balanço do Período -->
+    <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm w-full flex flex-col justify-between">
+      <div>
+        <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full {% if saldo_periodo >= 0 %}bg-emerald-500{% else %}bg-rose-500{% endif %} shrink-0"></span> 
+          <span class="truncate">Balanço do Período</span>
+        </div>
+        <div class="text-xl sm:text-2xl font-black {% if saldo_periodo >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %} truncate">
+          {{ saldo_periodo | moeda }}
+        </div>
+      </div>
+      <div class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">
+        {% if saldo_periodo >= 0 %}Superávit operacional{% else %}Déficit operacional{% endif %}
+      </div>
+    </div>
+
+    <!-- Card 4: Saldo Atual Disponível -->
+    <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm w-full flex flex-col justify-between">
+      <div>
+        <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0 truncate">
+            <svg class="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3"/>
+            </svg>
+            <span class="truncate">Saldo Atual Disponível</span>
+          </div>
+        </div>
+        <div class="text-xl sm:text-2xl font-black {% if saldo_atual_disponivel >= 0 %}text-slate-900 dark:text-white{% else %}text-rose-600 dark:text-rose-400{% endif %} truncate" title="Soma das contas ativas em caixa">
+          {{ saldo_atual_disponivel | moeda }}
+        </div>
+      </div>
+      <div class="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 flex items-center justify-between">
+        <span class="truncate">Posição em caixa hoje</span>
+        <a href="/contas" title="Ver detalhes das contas e cofrinhos" class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 hover:underline font-semibold ml-1 shrink-0 transition">
+          <span>Contas</span>
+          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA DE PESQUISA, FILTROS & ORDENAÇÃO -->
+  <div class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-3 flex flex-col gap-2.5 shadow-sm">
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <!-- Campo de Busca Rápida -->
+      <div class="relative flex-grow">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+        </span>
+        <input type="text" id="filtro-busca" onkeyup="filtrarTabela()" placeholder="Buscar por descrição, categoria ou conta..." 
+               class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+      </div>
+
+      <!-- Controle de Ordenação -->
+      <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/60 shrink-0 self-start sm:self-auto" id="container-seletor-ordem">
+        <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pl-1.5 pr-0.5 hidden md:inline">Ordem:</span>
+        <button type="button" 
+                id="btn-ordem-crescente" 
+                onclick="alterarOrdenacao('crescente')" 
+                title="Data crescente: mais antigas primeiro"
+                class="touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border {% if ordem_atual == 'crescente' %}bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-slate-300/80 dark:border-slate-700 shadow-2xs{% else %}bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent{% endif %}">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m4.5 15.75 7.5-7.5 7.5 7.5"/></svg>
+          <span>Data crescente</span>
+        </button>
+        <button type="button" 
+                id="btn-ordem-decrescente" 
+                onclick="alterarOrdenacao('decrescente')" 
+                title="Data decrescente: mais recentes primeiro"
+                class="touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border {% if ordem_atual == 'decrescente' %}bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-slate-300/80 dark:border-slate-700 shadow-2xs{% else %}bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent{% endif %}">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+          <span>Data decrescente</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Botões de Filtro -->
+    <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 sm:pb-0 shrink-0 border-t border-slate-100 dark:border-slate-800/60 pt-2">
+      <button onclick="setFiltroTipo('todos')" id="btn-filtro-todos" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+        Todos
+      </button>
+      <button onclick="setFiltroTipo('despesa')" id="btn-filtro-despesa" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent flex items-center gap-1.5">
+        Despesas
+      </button>
+      <button onclick="setFiltroTipo('receita')" id="btn-filtro-receita" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent flex items-center gap-1.5">
+        Receitas
+      </button>
+      <button onclick="setFiltroStatus('pendente')" id="btn-filtro-pendente" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent flex items-center gap-1.5">
+        Pendentes
+      </button>
+      <button onclick="setFiltroStatus('pago')" id="btn-filtro-pago" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent flex items-center gap-1.5">
+        Pagas
+      </button>
+      <button onclick="setFiltroStatus('atrasadas')" id="btn-filtro-atrasadas" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-amber-600 dark:text-amber-400 hover:text-amber-500 border border-transparent flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+        <span>Atrasadas</span>
+        {% if qtd_atrasadas > 0 %}
+        <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">{{ qtd_atrasadas }}</span>
+        {% endif %}
+      </button>
+      <button onclick="setFiltroPagaLeve()" id="btn-filtro-pagaleve" class="btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-purple-600 dark:text-purple-400 hover:text-purple-500 border border-transparent flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+        <span>Paga Leve</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TABELA / LISTA DE TRANSAÇÕES -->
+  <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse" id="tabela-transacoes">
+        <thead>
+          <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+            <th class="py-3 px-3 sm:px-4">Data</th>
+            <th class="py-3 px-3 sm:px-4">Descrição</th>
+            <th class="py-3 px-3 sm:px-4 hidden sm:table-cell">Categoria</th>
+            <th class="py-3 px-3 sm:px-4 hidden md:table-cell">Conta</th>
+            <th class="py-3 px-3 sm:px-4 text-right">Valor</th>
+            <th class="py-3 px-3 sm:px-4 text-center">Status</th>
+            <th class="py-3 px-3 sm:px-4 text-center">Ações</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs sm:text-sm">
+          <!-- TRANSAÇÕES ATRASADAS DE MESES PASSADOS -->
+          {% for t in transacoes_atrasadas %}
+          <tr class="linha-transacao linha-transacao-passada cursor-pointer bg-amber-500/5 hover:bg-amber-500/15 transition group border-l-2 border-l-rose-500" onclick="aoClicarLinhaLancamento(event, {{ t.id }})" 
+              data-tipo="{{ t.tipo }}" 
+              data-pago="0" data-valor="{{ t.valor }}" data-conta="{{ t.conta }}" 
+              data-atrasada="1"
+              data-is-pagaleve="{% if t.is_pagaleve %}1{% else %}0{% endif %}"
+              data-mes-passado="1"
+              data-data-iso="{{ t.data }}"
+              data-id="{{ t.id }}"
+              data-is-grupo="0"
+              data-ref-externa="{{ t.ref_externa }}"
+              data-texto="{{ t.descricao | lower }} {{ t.categoria | lower }} {{ (t.subcategoria or '') | lower }} {{ t.conta | lower }} {{ (t.titular or '') | lower }} {% if t.is_pagaleve %}pagaleve paga leve parcela {{ t.numero_parcela }}/{{ t.total_parcelas_compra }}{% endif %}"
+              id="linha-tr-{{ t.id }}"
+              style="display: none;">
+            
+            <!-- Data -->
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap font-mono text-xs text-rose-600 dark:text-rose-400 font-bold">
+              {{ t.data_formatada }}
+              <span class="block text-[9px] font-black text-rose-500 uppercase tracking-wider">Passada</span>
+            </td>
+
+            <!-- Descrição e ícone -->
+            <td class="py-3 px-3 sm:px-4">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0">{{ t.categoria | icone_cat_svg }}</span>
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <p class="font-semibold text-slate-900 dark:text-slate-200 group-hover:text-amber-500 transition leading-tight">
+                      {{ t.descricao }}
+                    </p>
+                    {% if t.is_pagaleve %}
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 shrink-0" title="Paga Leve • Parcela {{ t.numero_parcela }}/{{ t.total_parcelas_compra }} • {{ t.titular }}">
+                      <svg class="w-3 h-3 text-purple-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+                      <span>PL {{ t.numero_parcela }}/{{ t.total_parcelas_compra }}</span>
+                      <span>•</span>
+                      <span>{{ t.titular }}</span>
+                    </span>
+                    {% endif %}
+                  </div>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400 sm:hidden flex items-center gap-1 mt-0.5">
+                    <span>{{ t.categoria }}{% if t.subcategoria %} › {{ t.subcategoria }}{% endif %} •</span>
+                    <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-3.5 h-3.5 rounded-xs inline-block object-contain" alt="">
+                    <span>{{ t.conta }}</span>
+                  </p>
+                  <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    Mês Anterior
+                  </span>
+                  {% if t.juros > 0 %}
+                  <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20" title="Juros: {{ t.juros | moeda }}{% if t.motivo_ajuste %} • {{ t.motivo_ajuste }}{% endif %}">
+                    +{{ t.juros | moeda }} Juros
+                  </span>
+                  {% endif %}
+                  {% if t.desconto > 0 %}
+                  <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title="Desconto: {{ t.desconto | moeda }}{% if t.motivo_ajuste %} • {{ t.motivo_ajuste }}{% endif %}">
+                    -{{ t.desconto | moeda }} Desc.
+                  </span>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+
+            <!-- Categoria (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden sm:table-cell text-slate-600 dark:text-slate-300">
+              <div class="font-medium">{{ t.categoria }}</div>
+              {% if t.subcategoria %}
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">↳ {{ t.subcategoria }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Conta (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-4 h-4 rounded-md object-contain shrink-0" alt="">
+                <span>{{ t.conta }}</span>
+              </div>
+            </td>
+
+            <!-- Valor -->
+            <td class="py-3 px-3 sm:px-4 text-right whitespace-nowrap font-bold text-rose-600 dark:text-rose-400">
+              -{{ t.valor | moeda }}
+            </td>
+
+            <!-- Badge Status -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              <span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> Atrasada
+              </span>
+            </td>
+
+            <!-- Ações Compactas -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <!-- Botão Compacto: Registrar Pagamento -->
+                <button type="button"
+                        onclick="baixarConta({{ t.id }}, '{{ t.descricao | replace("'", "\\'") }}')" 
+                        id="btn-acao-{{ t.id }}"
+                        title="Registrar pagamento"
+                        aria-label="Registrar pagamento de {{ t.descricao }}"
+                        class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400 border border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/30 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                </button>
+
+                <!-- Menu de Ações Secundárias ⋯ -->
+                <div class="relative dropdown-acoes-menu inline-block">
+                  <button type="button" 
+                          onclick="toggleMenuAcoes(event, 'menu-lanc-{{ t.id }}')"
+                          title="Mais opções"
+                          aria-label="Mais opções para {{ t.descricao }}"
+                          aria-haspopup="true"
+                          class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/60 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
+                  </button>
+
+                  <div id="menu-lanc-{{ t.id }}" 
+                       class="menu-dropdown-conteudo hidden absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 text-xs font-semibold text-slate-700 dark:text-slate-200 text-left">
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); abrirGavetaEditarLancamentoDireto({{ t.id }})"
+                            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
+                      <span>Editar Lançamento</span>
+                    </button>
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); excluirLancamento({{ t.id }}, '{{ t.descricao | replace("'", "\\'") }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition border-t border-slate-100 dark:border-slate-800/80">
+                      <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                      <span>Excluir Lançamento</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Botão oculto com atributos para abrir modal de edição -->
+                <button type="button"
+                        id="btn-edit-trigger-{{ t.id }}"
+                        class="hidden"
+                        onclick="abrirModalEditarLancamento(this)"
+                        data-id="{{ t.id }}"
+                        data-data="{{ t.data }}"
+                        data-tipo="{{ t.tipo }}"
+                        data-valor="{{ t.valor }}"
+                        data-descricao="{{ t.descricao }}"
+                        data-categoria="{{ t.categoria }}"
+                        data-subcategoria="{{ t.subcategoria or '' }}"
+                        data-conta="{{ t.conta }}"
+                        data-pago="{{ t.pago }}"
+                        data-juros="{{ t.juros }}"
+                        data-desconto="{{ t.desconto }}"
+                        data-motivo="{{ t.motivo_ajuste }}"
+                        data-grupo-parcelamento="{{ t.grupo_parcelamento or '' }}"
+                        data-status-rateio="{{ t.status_rateio or '' }}"
+                        data-titular="{{ t.titular or '' }}"></button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+
+          <!-- TRANSAÇÕES DO MÊS SELECIONADO -->
+          {% for t in transacoes %}
+          {% if t.is_grupo %}
+          <!-- LINHA RESUMO AGRUPADA: {{ t.tipo_grupo | upper }} -->
+          <tr class="linha-transacao hover:bg-slate-50 dark:hover:bg-slate-800/30 transition group border-l-4 {% if t.tipo_grupo == 'cartao' %}border-l-indigo-500 bg-indigo-500/5 dark:bg-indigo-500/5{% else %}border-l-purple-500 bg-purple-500/5 dark:bg-purple-500/5{% endif %}" 
+              data-tipo="despesa" 
+              data-pago="{% if t.pago == 1 %}1{% elif t.situacao == 'parcial' %}parcial{% else %}0{% endif %}" 
+              data-atrasada="{% if t.is_atrasada %}1{% else %}0{% endif %}"
+              data-is-pagaleve="{% if t.tipo_grupo == 'pagaleve' %}1{% else %}0{% endif %}"
+              data-mes-passado="0"
+              data-grupo-id="{{ t.grupo_id }}"
+              data-texto="{{ t.texto_busca }}"
+              data-data-iso="{{ t.data }}"
+              data-id="0"
+              data-is-grupo="1"
+              id="linha-grupo-{{ t.grupo_id }}">
+            
+            <!-- Data -->
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap font-mono text-xs {% if t.is_atrasada %}text-rose-600 dark:text-rose-400 font-bold{% else %}text-slate-500 dark:text-slate-400{% endif %}">
+              {{ t.data_formatada }}
+              {% if t.is_atrasada %}
+              <span class="block text-[9px] font-bold text-rose-500">Vencida</span>
+              {% endif %}
+            </td>
+
+            <!-- Descrição e expansão compacta -->
+            <td class="py-3 px-3 sm:px-4">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0">
+                  {% if t.tipo_grupo == 'cartao' %}
+                  <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-6.75 4.5h18a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-18A2.25 2.25 0 0 0 0.75 6.75v10.5A2.25 2.25 0 0 0 3 19.5Z"/></svg>
+                  {% else %}
+                  <svg class="w-4 h-4 text-purple-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+                  {% endif %}
+                </span>
+                <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                  <p class="font-bold text-slate-900 dark:text-slate-100 transition leading-tight text-sm">
+                    {{ t.descricao }}
+                  </p>
+                  <button type="button" 
+                          onclick="toggleDetalhesGrupo('{{ t.grupo_id }}')" 
+                          title="Expandir/recolher compras" 
+                          aria-expanded="false"
+                          class="touch-target inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                    <svg id="seta-{{ t.grupo_id }}" class="w-3.5 h-3.5 transform transition-transform duration-200 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+                    <span>({{ t.qtd_itens }} {% if t.tipo_grupo == 'cartao' %}compras{% else %}parcelas{% endif %})</span>
+                  </button>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400 sm:hidden flex items-center gap-1 w-full mt-0.5">
+                    <span>{{ t.categoria }}{% if t.subcategoria %} › {{ t.subcategoria }}{% endif %} •</span>
+                    <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-3.5 h-3.5 rounded-xs inline-block object-contain" alt="">
+                    <span>{{ t.conta }}</span>
+                  </p>
+                </div>
+              </div>
+            </td>
+
+            <!-- Categoria (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden sm:table-cell text-slate-600 dark:text-slate-300">
+              <div class="font-medium">{{ t.categoria }}</div>
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">↳ {{ t.subcategoria }}</div>
+            </td>
+
+            <!-- Conta (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-4 h-4 rounded-md object-contain shrink-0" alt="">
+                <span>{{ t.conta }}</span>
+              </div>
+            </td>
+
+            <!-- Valor Total -->
+            <td class="py-3 px-3 sm:px-4 text-right whitespace-nowrap font-black text-sm text-slate-900 dark:text-slate-100">
+              -{{ t.valor | moeda }}
+            </td>
+
+            <!-- Badge Status da Fatura / Grupo -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              {% if t.situacao == 'paga' %}
+              <span class="badge-status-pago inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Paga
+              </span>
+              {% elif t.situacao == 'parcial' %}
+              <span class="badge-status-pendente inline-flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30" title="Pago: {{ t.valor_pago | moeda }} • Restante: {{ t.valor_pendente | moeda }}">
+                <span class="inline-flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Parcial
+                </span>
+                <span class="text-[9px] font-medium opacity-80">{{ t.valor_pago | moeda }} pago / {{ t.valor_pendente | moeda }} restante</span>
+              </span>
+              {% elif t.is_atrasada %}
+              <span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> Vencida
+              </span>
+              {% else %}
+              <span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Pendente
+              </span>
+              {% endif %}
+            </td>
+
+            <!-- Ações Compactas do Grupo -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                {% if t.valor_pendente > 0 %}
+                <!-- Pagar Grupo Inteiro -->
+                <button type="button"
+                        onclick="baixarGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pendentes | tojson }}, '{{ t.descricao | replace("'", "\\'") }}', '{{ t.valor_pendente | moeda }}')" 
+                        id="btn-acao-grupo-{{ t.grupo_id }}"
+                        title="Registrar pagamento do grupo ({{ t.valor_pendente | moeda }})"
+                        aria-label="Registrar pagamento de {{ t.descricao }}"
+                        class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400 border border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/30 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                </button>
+                {% elif t.situacao == 'paga' %}
+                <!-- Desfazer Pagamento do Grupo Inteiro -->
+                <button type="button"
+                        onclick="desfazerGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pagos | tojson }}, '{{ t.descricao | replace("'", "\\'") }}', '{{ t.valor_pago | moeda }}')" 
+                        id="btn-acao-grupo-{{ t.grupo_id }}"
+                        title="Desfazer todos os pagamentos do grupo"
+                        aria-label="Desfazer pagamentos de {{ t.descricao }}"
+                        class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-amber-500/10 dark:hover:bg-amber-500/15 text-slate-400 hover:text-amber-600 dark:text-slate-500 dark:hover:text-amber-400 border border-transparent hover:border-amber-500/20 dark:hover:border-amber-500/30 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                </button>
+                {% endif %}
+
+                <!-- Menu de Ações Secundárias ⋯ -->
+                <div class="relative dropdown-acoes-menu inline-block">
+                  <button type="button" 
+                          onclick="toggleMenuAcoes(event, 'menu-grupo-{{ t.grupo_id }}')"
+                          title="Mais opções do grupo"
+                          aria-label="Mais opções para {{ t.descricao }}"
+                          aria-haspopup="true"
+                          class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/60 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
+                  </button>
+
+                  <div id="menu-grupo-{{ t.grupo_id }}" 
+                       class="menu-dropdown-conteudo hidden absolute right-0 top-full mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 text-xs font-semibold text-slate-700 dark:text-slate-200 text-left">
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); toggleDetalhesGrupo('{{ t.grupo_id }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                      <span>Expandir / Recolher Detalhes</span>
+                    </button>
+
+                    {% if t.valor_pendente > 0 %}
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); baixarGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pendentes | tojson }}, '{{ t.descricao | replace("'", "\\'") }}', '{{ t.valor_pendente | moeda }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                      <span>Pagar Todos os Pendentes</span>
+                    </button>
+                    {% endif %}
+
+                    {% if t.valor_pago > 0 %}
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); desfazerGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pagos | tojson }}, '{{ t.descricao | replace("'", "\\'") }}', '{{ t.valor_pago | moeda }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                      <span>Desfazer Todos os Pagamentos</span>
+                    </button>
+                    {% endif %}
+
+                    <a href="{{ t.link_origem }}"
+                       class="w-full flex items-center gap-2 px-3 py-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition border-t border-slate-100 dark:border-slate-800">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                      <span>Abrir Visão Especializada</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </td>
+
+                  <div id="menu-grupo-{{ t.grupo_id }}" 
+                       class="menu-dropdown-conteudo hidden absolute right-0 top-full mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 text-xs font-semibold text-slate-700 dark:text-slate-200 text-left">
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); toggleDetalhesGrupo('{{ t.grupo_id }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                      <span>Expandir / Recolher Detalhes</span>
+                    </button>
+
+                    {% if t.valor_pendente > 0 %}
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); baixarGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pendentes | tojson }}, '{{ t.descricao | replace("'", "\'") }}', '{{ t.valor_pendente | moeda }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                      <span>Pagar Todos os Pendentes</span>
+                    </button>
+                    {% endif %}
+
+                    {% if t.valor_pago > 0 %}
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); desfazerGrupo('{{ t.grupo_id }}', {{ t.transacao_ids_pagos | tojson }}, '{{ t.descricao | replace("'", "\'") }}', '{{ t.valor_pago | moeda }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                      <span>Desfazer Todos os Pagamentos</span>
+                    </button>
+                    {% endif %}
+
+                    <a href="{{ t.link_origem }}"
+                       class="w-full flex items-center gap-2 px-3 py-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition border-t border-slate-100 dark:border-slate-800">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                      <span>Abrir na aba {{ 'Cartões' if t.tipo_grupo == 'cartao' else 'Paga Leve' }}</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- LINHA FILHA EXPANSÍVEL COM DETALHES DE CADA COMPRA/PARCELA DO GRUPO -->
+          <tr id="detalhes-{{ t.grupo_id }}" data-parent-grupo="{{ t.grupo_id }}" class="hidden bg-slate-50/80 dark:bg-slate-900/60 border-y border-dashed border-slate-200 dark:border-slate-800">
+            <td colspan="7" class="p-3 sm:p-4">
+              <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 p-3 shadow-inner">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200 dark:border-slate-800">
+                  <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span>↳</span> Itens de {{ t.descricao }}
+                  </span>
+                  <span class="text-[11px] font-semibold text-slate-500">
+                    Soma: {{ t.valor | moeda }}
+                  </span>
+                </div>
+
+                <div class="space-y-2">
+                  {% for it in t.itens %}
+                  <div class="flex items-center justify-between gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition text-xs" id="linha-subitem-{{ it.id }}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="font-mono text-slate-400 text-[11px] shrink-0">{{ it.data_formatada }}</span>
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ it.descricao }}</p>
+                        <p class="text-[10px] text-slate-500">{{ it.categoria }}{% if it.subcategoria %} › {{ it.subcategoria }}{% endif %}</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-bold text-slate-900 dark:text-slate-100">{{ it.valor | moeda }}</span>
+
+                      <!-- Status Individual -->
+                      {% if it.pago == 1 %}
+                      <span class="badge-status-pago inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Pago
+                      </span>
+                      <button type="button" 
+                              onclick="confirmarDesfazerPagamento({{ it.id }}, '{{ it.descricao | replace("'", "\\'") }}', '{{ it.valor | moeda }}')" 
+                              title="Desfazer pagamento deste item individual" 
+                              class="w-6 h-6 rounded bg-transparent hover:bg-amber-500/10 text-slate-400 hover:text-amber-600 dark:text-slate-500 dark:hover:text-amber-400 flex items-center justify-center transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                      </button>
+                      {% else %}
+                      <span class="badge-status-pendente inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pendente
+                      </span>
+                      <button type="button" 
+                              onclick="baixarConta({{ it.id }}, '{{ it.descricao | replace("'", "\\'") }}')" 
+                              title="Registrar pagamento deste item individual" 
+                              class="w-6 h-6 rounded bg-transparent hover:bg-emerald-500/10 text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400 flex items-center justify-center transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                      </button>
+                      {% endif %}
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+
+                <div class="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px]">
+                  <span class="text-slate-500">Subtotal: {{ t.valor | moeda }}</span>
+                  <a href="{{ t.link_origem }}" class="font-medium {% if t.tipo_grupo == 'cartao' %}text-indigo-600 dark:text-indigo-400{% else %}text-purple-600 dark:text-purple-400{% endif %} hover:underline inline-flex items-center gap-1">
+                    <span>Ver na aba {{ 'Cartões' if t.tipo_grupo == 'cartao' else 'Paga Leve' }}</span>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
+                  </a>
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <!-- LINHA INDIVIDUAL NORMAL -->
+          <tr class="linha-transacao cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/30 transition group" onclick="aoClicarLinhaLancamento(event, {{ t.id }})" 
+              data-tipo="{{ t.tipo }}" 
+              data-pago="{{ t.pago }}" data-valor="{{ t.valor }}" data-conta="{{ t.conta }}" 
+              data-atrasada="{% if t.is_atrasada %}1{% else %}0{% endif %}"
+              data-is-pagaleve="{% if t.is_pagaleve %}1{% else %}0{% endif %}"
+              data-mes-passado="0"
+              data-data-iso="{{ t.data }}"
+              data-id="{{ t.id }}"
+              data-is-grupo="0"
+              data-ref-externa="{{ t.ref_externa }}"
+              data-texto="{{ t.descricao | lower }} {{ t.categoria | lower }} {{ (t.subcategoria or '') | lower }} {{ t.conta | lower }} {{ (t.titular or '') | lower }} {% if t.is_pagaleve %}pagaleve侵paga leve parcela {{ t.numero_parcela }}/{{ t.total_parcelas_compra }}{% endif %}"
+              id="linha-tr-{{ t.id }}">
+            
+            <!-- Data -->
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap font-mono text-xs {% if t.is_atrasada %}text-rose-600 dark:text-rose-400 font-bold{% else %}text-slate-500 dark:text-slate-400{% endif %}">
+              {{ t.data_formatada }}
+              {% if t.is_atrasada %}
+              <span class="block text-[9px] font-bold text-rose-500">Vencida</span>
+              {% endif %}
+            </td>
+
+            <!-- Descrição e ícone -->
+            <td class="py-3 px-3 sm:px-4">
+              <div class="flex items-center gap-2">
+                <span class="shrink-0">{{ t.categoria | icone_cat_svg }}</span>
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <p class="font-semibold text-slate-900 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-white transition leading-tight">
+                      {{ t.descricao }}
+                    </p>
+                    {% if t.is_pagaleve %}
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 shrink-0" title="Paga Leve • Parcela {{ t.numero_parcela }}/{{ t.total_parcelas_compra }} • {{ t.titular }}">
+                      <svg class="w-3 h-3 text-purple-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+                      <span>PL {{ t.numero_parcela }}/{{ t.total_parcelas_compra }}</span>
+                      <span>•</span>
+                      <span>{{ t.titular }}</span>
+                    </span>
+                    {% endif %}
+                  </div>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400 sm:hidden flex items-center gap-1 mt-0.5">
+                    <span>{{ t.categoria }}{% if t.subcategoria %} › {{ t.subcategoria }}{% endif %} •</span>
+                    <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-3.5 h-3.5 rounded-xs inline-block object-contain" alt="">
+                    <span>{{ t.conta }}</span>
+                  </p>
+                  {% if t.economia_badge %}
+                  <span class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <svg class="w-3 h-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6h.008v.008H6V6Z"/></svg>
+                    <span>{{ t.economia_badge }}</span>
+                  </span>
+                  {% endif %}
+                  {% if t.grupo_parcelamento and not t.is_pagaleve %}
+                    {% if 'fixa' in t.grupo_parcelamento or 'recorren' in t.grupo_parcelamento %}
+                    <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                      Recorrente
+                    </span>
+                    {% else %}
+                    <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                      Parcelado ({{ t.grupo_parcelamento }})
+                    </span>
+                    {% endif %}
+                  {% endif %}
+                  {% if t.juros > 0 %}
+                  <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20" title="Juros: {{ t.juros | moeda }}{% if t.motivo_ajuste %} • {{ t.motivo_ajuste }}{% endif %}">
+                    +{{ t.juros | moeda }} Juros
+                  </span>
+                  {% endif %}
+                  {% if t.desconto > 0 %}
+                  <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title="Desconto: {{ t.desconto | moeda }}{% if t.motivo_ajuste %} • {{ t.motivo_ajuste }}{% endif %}">
+                    -{{ t.desconto | moeda }} Desc.
+                  </span>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+
+            <!-- Categoria (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden sm:table-cell text-slate-600 dark:text-slate-300">
+              <div class="font-medium">{{ t.categoria }}</div>
+              {% if t.subcategoria %}
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">↳ {{ t.subcategoria }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Conta (Desktop) -->
+            <td class="py-3 px-3 sm:px-4 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <img src="/static/img/bancos/{{ t.conta | icone_banco }}" onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" class="w-4 h-4 rounded-md object-contain shrink-0" alt="">
+                <span>{{ t.conta }}</span>
+              </div>
+            </td>
+
+            <!-- Valor -->
+            <td class="py-3 px-3 sm:px-4 text-right whitespace-nowrap font-bold {% if t.tipo == 'receita' %}text-emerald-600 dark:text-emerald-400{% else %}text-slate-900 dark:text-slate-200{% endif %}">
+              {% if t.tipo == 'receita' %}+{% else %}-{% endif %}{{ t.valor | moeda }}
+            </td>
+
+            <!-- Badge Status -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              {% if t.pago == 1 %}
+              <span class="badge-status-pago inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Pago
+              </span>
+              {% elif t.is_atrasada %}
+              <span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> Atrasada
+              </span>
+              {% else %}
+              <span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Pendente
+              </span>
+              {% endif %}
+            </td>
+
+            <!-- Ações Compactas -->
+            <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <!-- Ação Primária Compacta (Pagar, Receber ou Desfazer) -->
+                {% if t.pago == 1 %}
+                <button type="button"
+                        onclick="confirmarDesfazerPagamento({{ t.id }}, '{{ t.descricao | replace("'", "\\'") }}', '{{ t.valor | moeda }}', '{{ t.tipo }}')" 
+                        id="btn-acao-{{ t.id }}"
+                        title="{% if t.tipo == 'receita' %}Desfazer recebimento{% else %}Desfazer pagamento{% endif %} (reverter para pendente)"
+                        aria-label="{% if t.tipo == 'receita' %}Desfazer recebimento{% else %}Desfazer pagamento{% endif %} de {{ t.descricao }}"
+                        class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-amber-500/10 dark:hover:bg-amber-500/15 text-slate-400 hover:text-amber-600 dark:text-slate-500 dark:hover:text-amber-400 border border-transparent hover:border-amber-500/20 dark:hover:border-amber-500/30 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                </button>
+                {% elif t.tipo == 'despesa' %}
+                <button type="button"
+                        onclick="baixarConta({{ t.id }}, '{{ t.descricao | replace("'", "\\'") }}')" 
+                        id="btn-acao-{{ t.id }}"
+                        title="Registrar pagamento"
+                        aria-label="Registrar pagamento de {{ t.descricao }}"
+                        class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 text-slate-400 hover:text-emerald-600 dark:text-slate-500 dark:hover:text-emerald-400 border border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/30 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                </button>
+                {% endif %}
+
+                <!-- Menu de Ações Secundárias ⋯ -->
+                <div class="relative dropdown-acoes-menu inline-block">
+                  <button type="button" 
+                          onclick="toggleMenuAcoes(event, 'menu-lanc-{{ t.id }}')"
+                          title="Mais opções"
+                          aria-label="Mais opções para {{ t.descricao }}"
+                          aria-haspopup="true"
+                          class="touch-target w-8 h-8 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/60 flex items-center justify-center transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
+                  </button>
+
+                  <div id="menu-lanc-{{ t.id }}" 
+                       class="menu-dropdown-conteudo hidden absolute right-0 top-full mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-50 text-xs font-semibold text-slate-700 dark:text-slate-200 text-left">
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); abrirGavetaEditarLancamentoDireto({{ t.id }})"
+                            class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                      <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
+                      <span>Editar Lançamento</span>
+                    </button>
+
+                    {% if t.is_pagaleve %}
+                    <a href="{{ t.pagaleve_link }}"
+                       class="w-full flex items-center gap-2 px-3 py-2 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>
+                      <span>Abrir no Paga Leve</span>
+                    </a>
+                    {% endif %}
+
+                    <div id="item-menu-desfazer-container-{{ t.id }}">
+                      {% if t.pago == 1 %}
+                      <button type="button"
+                              onclick="fecharTodosMenusAcoes(); confirmarDesfazerPagamento({{ t.id }}, '{{ t.descricao | replace("'", "\'") }}', '{{ t.valor | moeda }}', '{{ t.tipo }}')"
+                              class="w-full flex items-center gap-2 px-3 py-2 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+                        <span>{% if t.tipo == 'receita' %}Desfazer Recebimento{% else %}Desfazer Pagamento{% endif %}</span>
+                      </button>
+                      {% elif t.tipo == 'despesa' %}
+                      <button type="button"
+                              onclick="fecharTodosMenusAcoes(); baixarConta({{ t.id }}, '{{ t.descricao | replace("'", "\'") }}')"
+                              class="w-full flex items-center gap-2 px-3 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                        <span>Registrar Pagamento</span>
+                      </button>
+                      {% endif %}
+                    </div>
+
+                    <button type="button"
+                            onclick="fecharTodosMenusAcoes(); excluirLancamento({{ t.id }}, '{{ t.descricao | replace("'", "\'") }}')"
+                            class="w-full flex items-center gap-2 px-3 py-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition border-t border-slate-100 dark:border-slate-800/80">
+                      <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                      <span>Excluir Lançamento</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Botão oculto com atributos para abrir modal de edição -->
+                <button type="button"
+                        id="btn-edit-trigger-{{ t.id }}"
+                        class="hidden"
+                        onclick="abrirModalEditarLancamento(this)"
+                        data-id="{{ t.id }}"
+                        data-data="{{ t.data }}"
+                        data-tipo="{{ t.tipo }}"
+                        data-valor="{{ t.valor }}"
+                        data-descricao="{{ t.descricao }}"
+                        data-categoria="{{ t.categoria }}"
+                        data-subcategoria="{{ t.subcategoria or '' }}"
+                        data-conta="{{ t.conta }}"
+                        data-pago="{{ t.pago }}"
+                        data-juros="{{ t.juros }}"
+                        data-desconto="{{ t.desconto }}"
+                        data-motivo="{{ t.motivo_ajuste }}"
+                        data-grupo-parcelamento="{{ t.grupo_parcelamento or '' }}"
+                        data-status-rateio="{{ t.status_rateio or '' }}"
+                        data-titular="{{ t.titular or '' }}"></button>
+              </div>
+            </td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div id="msg-sem-lancamentos" class="text-center py-12 text-slate-500 text-xs {% if transacoes %}hidden{% endif %}">
+      Nenhum lançamento encontrado para os filtros selecionados.
+    </div>
+  </div>
+
+</div>
+
+<!-- GAVETA LATERAL DESLIZANTE PARA DETALHES E EDIÇÃO DE LANÇAMENTO (DRAWER) -->
+<div id="drawer-editar-lancamento" class="fixed inset-0 z-50 pointer-events-none transition-opacity duration-300 opacity-0" aria-hidden="true">
+  <!-- Backdrop Escurecido Clicável -->
+  <div id="drawer-lanc-backdrop" onclick="fecharDrawerEditarLancamento()" class="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300"></div>
+
+  <!-- Painel Lateral Deslizante -->
+  <div id="drawer-lanc-panel" class="absolute top-0 right-0 h-full w-full max-w-lg bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between transform translate-x-full transition-transform duration-300 ease-in-out pointer-events-auto">
+    <!-- Cabeçalho do Drawer -->
+    <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/60 dark:bg-slate-900/60">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shadow-xs">
+          ✏️
+        </div>
+        <div>
+          <h3 class="text-base font-black text-slate-900 dark:text-white" id="drawer-lanc-titulo">Detalhes & Edição do Lançamento</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400" id="drawer-lanc-subtitulo">Edite valores, forma de pagamento, responsável e recorrência.</p>
+        </div>
+      </div>
+      <button type="button" onclick="fecharDrawerEditarLancamento()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer text-lg" aria-label="Fechar Gaveta">
+        ✕
+      </button>
+    </div>
+
+    <!-- Formulário no Corpo do Drawer com Scroll Confortável -->
+    <form id="form-drawer-editar-lancamento" onsubmit="salvarEdicaoLancamentoDrawer(event)" class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 custom-scroll">
+      <input type="hidden" id="drawer-lanc-id" name="id">
+      <input type="hidden" id="drawer-lanc-grupo-parcelamento" name="grupo_parcelamento">
+
+      <!-- Seletor Tipo: Despesa vs Receita -->
+      <div>
+        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Tipo de Lançamento</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center justify-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-rose-500/50 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-500/10 transition">
+            <input type="radio" name="tipo" id="drawer-tipo-despesa" value="despesa" checked class="accent-rose-500">
+            <span class="text-xs font-bold text-rose-500 dark:text-rose-400">📉 Despesa</span>
+          </label>
+          <label class="flex items-center justify-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-emerald-500/50 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10 transition">
+            <input type="radio" name="tipo" id="drawer-tipo-receita" value="receita" class="accent-emerald-500">
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">📈 Receita</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Descrição -->
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Descrição do Lançamento *</label>
+        <input type="text" id="drawer-lanc-descricao" name="descricao" required placeholder="Ex: WellHub Júnior, Mercado..."
+               class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      </div>
+
+      <!-- Data e Valor (2 colunas) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1" id="label-drawer-data">Data de Vencimento / Realização *</label>
+          <input type="date" id="drawer-lanc-data" name="data" required
+                 class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Valor (R$) *</label>
+          <input type="text" inputmode="numeric" id="drawer-lanc-valor" name="valor" required placeholder="R$ 0,00"
+                 oninput="aplicarMascaraMoeda(this); calcularTotalFinalDrawerLancamento()"
+                 class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+      </div>
+
+      <!-- Ajustes Opcionais: Juros, Desconto e Motivo -->
+      <details id="drawer-detalhes-juros-descontos" class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-2.5 sm:p-3 transition">
+        <summary class="flex items-center justify-between cursor-pointer select-none list-none text-xs font-bold text-slate-700 dark:text-slate-300">
+          <span class="flex items-center gap-1.5">
+            <span class="text-slate-400 group-open:rotate-90 transition-transform text-[10px]">▶</span>
+            <span>Acréscimos / Deduções (Opcional)</span>
+          </span>
+          <span id="drawer-badge-valor-final" class="text-xs font-black text-slate-800 dark:text-white">Total: R$ 0,00</span>
+        </summary>
+        
+        <div class="pt-2.5 mt-2 border-t border-slate-200/60 dark:border-slate-800/60 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-rose-500 dark:text-rose-400 uppercase tracking-wider mb-1">+ Juros / Encargos (R$)</label>
+              <input type="text" inputmode="numeric" id="drawer-lanc-juros" name="juros" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); calcularTotalFinalDrawerLancamento()"
+                     class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-rose-500">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">- Desconto / Abatimento (R$)</label>
+              <input type="text" inputmode="numeric" id="drawer-lanc-desconto" name="desconto" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); calcularTotalFinalDrawerLancamento()"
+                     class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-emerald-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Motivo do Ajuste</label>
+            <input type="text" id="drawer-lanc-motivo-ajuste" name="motivo_ajuste" placeholder="Ex: Desconto pontualidade, Taxa de parcelamento..."
+                   class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+      </details>
+
+      <!-- Categorias e Subcategorias Hierárquicas Cerbasi -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Categoria *</label>
+          <select id="drawer-lanc-categoria" name="categoria" required onchange="aoMudarCategoriaDrawer(this.value)"
+                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <!-- Populado dinamicamente com hierarquia oficial Cerbasi -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Subcategoria</label>
+          <select id="drawer-lanc-subcategoria" name="subcategoria"
+                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <!-- Populado dinamicamente de acordo com a categoria selecionada -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Responsável pelo Gasto -->
+      <div>
+        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Responsável pelo Gasto *</label>
+        <input type="hidden" name="responsavel" id="drawer-lanc-responsavel" value="Carlos">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2" id="grid-drawer-responsavel">
+          <button type="button" onclick="definirResponsavelDrawerLancamento('Carlos')" data-resp="Carlos"
+                  class="btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+            Carlos
+          </button>
+          <button type="button" onclick="definirResponsavelDrawerLancamento('Fernanda')" data-resp="Fernanda"
+                  class="btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+            Fernanda
+          </button>
+          <button type="button" onclick="definirResponsavelDrawerLancamento('Pedro')" data-resp="Pedro"
+                  class="btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+            Pedro
+          </button>
+          <button type="button" onclick="definirResponsavelDrawerLancamento('Família')" data-resp="Família"
+                  class="btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+            Família
+          </button>
+          <button type="button" onclick="definirResponsavelDrawerLancamento('Outro')" data-resp="Outro"
+                  class="btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+            Outro
+          </button>
+        </div>
+      </div>
+
+      <!-- Forma de Pagamento / Origem (Contas Bancárias vs Cartões de Crédito) -->
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Forma de Pagamento / Origem *</label>
+        <select id="drawer-lanc-conta" name="conta" required onchange="aoMudarContaDrawerLancamento(this.value)"
+                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <optgroup label="🏦 Contas Bancárias / Caixa">
+            {% for c in contas_bancarias %}
+            <option value="{{ c.nome }}" data-tipo="conta" data-id="{{ c.id }}">{{ c.nome }}</option>
+            {% else %}
+            <option value="Mercado Pago" data-tipo="conta" data-id="1">Mercado Pago</option>
+            <option value="Dinheiro / Carteira" data-tipo="conta" data-id="2">Dinheiro / Carteira</option>
+            <option value="99Pay" data-tipo="conta" data-id="1779">99Pay</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="💳 Cartões de Crédito">
+            {% for crd in cartoes_credito %}
+            <option value="{{ crd.nome }}" data-tipo="cartao" data-id="{{ crd.id }}">{{ crd.nome }} (Fecha dia {{ crd.dia_fechamento }})</option>
+            {% else %}
+            <option value="Cartão Inter Aparecida" data-tipo="cartao" data-id="40">Cartão Inter Aparecida (Fecha dia 1)</option>
+            {% endfor %}
+          </optgroup>
+        </select>
+
+        <!-- Badge explicativa dinâmica da forma de pagamento -->
+        <div id="drawer-aviso-migracao-cartao" class="hidden mt-2 p-2.5 rounded-xl bg-orange-500/10 border border-orange-500/25 text-xs text-orange-700 dark:text-orange-300 space-y-1">
+          <div class="font-bold flex items-center gap-1.5">
+            <span>💳</span> Faturamento no Cartão de Crédito
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">
+            A despesa será faturada na fatura aberta do cartão (vencimento do ciclo correspondente), <strong>desvinculando a saída imediata da conta corrente</strong> e sem duplicar o saldo bancário.
+          </p>
+        </div>
+
+        <div id="drawer-aviso-conta-bancaria" class="mt-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+          <span>🏦</span> <span>Débito direto no saldo da conta selecionada.</span>
+        </div>
+      </div>
+
+      <!-- Situação de Pagamento -->
+      <div id="bloco-drawer-situacao-pagamento" class="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl">
+        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+          <input type="checkbox" id="drawer-lanc-pago" name="pago" value="1" class="w-4 h-4 accent-emerald-500 rounded">
+          <div class="min-w-0">
+            <span class="text-xs text-slate-800 dark:text-slate-200 font-bold block">
+              Já liquidado / efetivamente pago
+            </span>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 block">
+              Se desmarcado, permanece como pendência até o vencimento
+            </span>
+          </div>
+        </label>
+      </div>
+
+      <!-- Seção "Recorrência / Repetição" -->
+      <div class="p-3.5 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3">
+        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+          <input type="checkbox" id="drawer-lanc-recorrente" name="recorrente" value="1" onchange="aoAlternarRecorrenciaDrawer()" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-700 accent-blue-600">
+          <div class="min-w-0">
+            <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <span>🔁</span> Despesa Fixa / Recorrente
+            </span>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 block">
+              Definir periodicidade (Mensal, Quinzenal ou Semanal) e parcelamento
+            </span>
+          </div>
+        </label>
+
+        <div id="bloco-opcoes-recorrencia-drawer" class="hidden space-y-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80">
+          <!-- Frequência -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Frequência da Repetição</label>
+            <select id="drawer-lanc-frequencia" name="frequencia" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500">
+              <option value="mensal" selected>Mensal (padrão)</option>
+              <option value="quinzenal">Quinzenal</option>
+              <option value="semanal">Semanal</option>
+            </select>
+          </div>
+
+          <!-- Término: Indeterminado vs Parcelado -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Duração / Término</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <input type="radio" name="tipo_termino" id="drawer-termino-fixo" value="fixo" checked onchange="aoMudarTipoTerminoDrawer()" class="accent-blue-600">
+                <span>Indeterminado / Fixo</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <input type="radio" name="tipo_termino" id="drawer-termino-parcelado" value="parcelado" onchange="aoMudarTipoTerminoDrawer()" class="accent-blue-600">
+                <span>Parcelado em X vezes</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Campo de Total de Parcelas (se parcelado) -->
+          <div id="bloco-qtd-parcelas-drawer" class="hidden">
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Número de Parcelas</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="drawer-lanc-total-parcelas" name="total_parcelas" min="2" max="24" value="4" class="w-24 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500">
+              <span class="text-xs text-slate-500">parcelas totais</span>
+            </div>
+          </div>
+
+          <!-- Escopo de Aplicação se já for série existente -->
+          <div id="bloco-escopo-recorrencia-drawer" class="hidden p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/50 dark:border-blue-900/40 space-y-1.5 text-xs">
+            <div class="font-bold text-blue-700 dark:text-blue-300 text-[11px]">Aplicar alterações em:</div>
+            <label class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input type="radio" name="escopo_edicao" id="drawer-escopo-somente-esta" value="somente_esta" checked class="accent-blue-600">
+              <span>Somente esta ocorrência</span>
+            </label>
+            <label class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input type="radio" name="escopo_edicao" id="drawer-escopo-esta-e-proximas" value="esta_e_proximas" class="accent-blue-600">
+              <span>Esta e as próximas parcelas pendentes</span>
+            </label>
+            <label class="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input type="radio" name="escopo_edicao" id="drawer-escopo-toda-serie" value="toda_serie" class="accent-blue-600">
+              <span>Toda a série pendente</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Rodapé Fixo com Ações -->
+    <div class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between gap-2 shrink-0">
+      <button type="button" onclick="excluirLancamentoDoDrawer()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 transition cursor-pointer flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+        <span>Excluir</span>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="fecharDrawerEditarLancamento()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" onclick="document.getElementById('form-drawer-editar-lancamento').requestSubmit()" id="btn-salvar-drawer-lanc" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition active:scale-95 cursor-pointer flex items-center gap-1.5">
+          <span>Salvar Alterações</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOVO / EDITAR LANÇAMENTO -->
+<div id="modal-lancamento" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+  <div id="modal-novo-lancamento" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[92vh] sm:max-h-[88vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    
+    <!-- Cabeçalho fixo (sempre acessível) -->
+    <div class="shrink-0 px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/60">
+      <div class="flex items-center gap-2">
+        <span class="text-lg sm:text-xl" id="modal-lancamento-icone">📝</span>
+        <h3 class="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base" id="modal-lancamento-titulo">Novo Lançamento</h3>
+      </div>
+      <button type="button" onclick="fecharModalLancamento()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" aria-label="Fechar">✕</button>
+    </div>
+
+    <!-- Formulário Flexível com Scroll Interno -->
+    <form id="form-novo-lancamento" onsubmit="salvarLancamento(event)" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <input type="hidden" name="id" id="input-id" value="">
+      <input type="hidden" name="grupo_parcelamento" id="input-grupo-parcelamento" value="">
+
+      <!-- Conteúdo rolável interno -->
+      <div class="flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4 space-y-3 custom-scroll">
+
+        <!-- Seletor Tipo: Despesa vs Receita -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Tipo de Lançamento</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-rose-500/50 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-500/10 transition">
+              <input type="radio" name="tipo" id="radio-tipo-despesa" value="despesa" checked class="accent-rose-500" onchange="atualizarEstiloTipo()">
+              <span class="text-xs font-bold text-rose-500 dark:text-rose-400">📉 Despesa</span>
+            </label>
+            <label class="flex items-center justify-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-emerald-500/50 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10 transition">
+              <input type="radio" name="tipo" id="radio-tipo-receita" value="receita" class="accent-emerald-500" onchange="atualizarEstiloTipo()">
+              <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">📈 Receita</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Identificação de Lançamento Recorrente vs Avulso -->
+        <div id="bloco-identificacao-recorrencia" class="hidden p-3 rounded-xl bg-blue-500/10 border border-blue-500/25 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+              <span>🔁</span> Despesa Recorrente / Programada
+            </span>
+            <span id="badge-info-recorrencia" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-700 dark:text-blue-200">
+              Mensal
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+            Aplicar alterações de valor, categoria ou conta em:
+          </div>
+          <div class="space-y-1.5 pt-0.5 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer text-slate-800 dark:text-slate-200">
+              <input type="radio" name="escopo_edicao" id="escopo-somente-esta" value="somente_esta" checked class="accent-blue-600">
+              <span><strong>Somente esta ocorrência</strong> (pontual neste mês)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-800 dark:text-slate-200">
+              <input type="radio" name="escopo_edicao" id="escopo-esta-e-proximas" value="esta_e_proximas" class="accent-blue-600">
+              <span><strong>Esta e as próximas</strong> parcelas pendentes</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-800 dark:text-slate-200">
+              <input type="radio" name="escopo_edicao" id="escopo-toda-serie" value="toda_serie" class="accent-blue-600">
+              <span><strong>Toda a série</strong> (todas parcelas não pagas)</span>
+            </label>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400 italic">
+            * Parcelas passadas já pagas ou conciliadas permanecem estritamente preservadas.
+          </p>
+        </div>
+
+        <div id="badge-lancamento-avulso" class="hidden px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/60 text-slate-500 text-[11px] font-medium flex items-center gap-1.5">
+          <span>📌</span> <span>Lançamento individual avulso</span>
+        </div>
+
+        <!-- Atalho Discreto Paga Leve (Pix 4x) -->
+        <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs">
+          <span class="text-purple-700 dark:text-purple-300 font-semibold text-[11px] flex items-center gap-1.5">
+            <span>🛍️</span> Compra no Paga Leve (Pix 4x)?
+          </span>
+          <a href="/pagaleve" target="_blank" class="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:text-purple-500 transition">
+            Acessar Paga Leve ↗
+          </a>
+        </div>
+
+        <!-- Data e Valor (2 colunas no desktop) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Data / Vencimento</label>
+            <input type="date" name="data" id="input-data" value="{{ hoje_str }}" required 
+                   class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Valor Original / Base (R$)</label>
+            <input type="text" inputmode="numeric" name="valor_original" id="input-valor" placeholder="R$ 0,00" required oninput="aplicarMascaraMoeda(this); calcularValorFinalLancamento()"
+                   class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white font-bold focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+
+        <!-- Ajustes Opcionais: Juros, Desconto e Motivo (Expansível / Compacto) -->
+        <details id="detalhes-juros-descontos" class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-2.5 sm:p-3 transition">
+          <summary class="flex items-center justify-between cursor-pointer select-none list-none text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span class="flex items-center gap-1.5">
+              <span class="text-slate-400 group-open:rotate-90 transition-transform text-[10px]">▶</span>
+              <span>Acréscimos / Deduções (Opcional)</span>
+            </span>
+            <span id="badge-valor-final" class="text-xs font-black text-slate-800 dark:text-white">Total Final: R$ 0,00</span>
+          </summary>
+          
+          <div class="pt-2.5 mt-2 border-t border-slate-200/60 dark:border-slate-800/60 space-y-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-rose-500 dark:text-rose-400 uppercase tracking-wider mb-1">+ Juros / Acréscimo (R$)</label>
+                <input type="text" inputmode="numeric" name="juros" id="input-juros" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); calcularValorFinalLancamento()"
+                       class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-rose-500">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">- Desconto / Abatimento (R$)</label>
+                <input type="text" inputmode="numeric" name="desconto" id="input-desconto" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); calcularValorFinalLancamento()"
+                       class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-emerald-500">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Motivo do Juro / Desconto</label>
+              <input type="text" name="motivo_ajuste" id="input-motivo-ajuste" list="lista-motivos-ajuste" placeholder="Ex: Desconto pontualidade Claro, Taxa parcelamento, Atraso..."
+                     class="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              <datalist id="lista-motivos-ajuste">
+                <option value="Desconto até o prazo / pontualidade">
+                <option value="Sem saldo no momento">
+                <option value="Taxa parcelamento">
+                <option value="Atraso contratual">
+                <option value="Desconto cupom/posto">
+                <option value="Outro">
+              </datalist>
+            </div>
+          </div>
+        </details>
+
+        <!-- Descrição -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Descrição</label>
+          <input type="text" name="descricao" id="input-descricao" placeholder="Ex: Mercado, Claro Banda Larga, Energia..." required 
+                 class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <!-- Categorias e subcategorias (2 colunas no desktop) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Categoria</label>
+              <button type="button" onclick="alternarNovaCategoriaLancamento()" id="btn-toggle-nova-cat" class="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold cursor-pointer">
+                + Nova
+              </button>
+            </div>
+            <select name="categoria" id="input-categoria" required onchange="atualizarSubcategorias()"
+                    class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              <option value="Alimentação">🛒 Alimentação</option>
+              <option value="Transporte">🚗 Transporte</option>
+              <option value="Combustível">⛽ Combustível</option>
+              <option value="Moradia/Contas">🏠 Moradia/Contas</option>
+              <option value="HABITAÇÃO">🏠 HABITAÇÃO</option>
+              <option value="Saúde">💊 Saúde</option>
+              <option value="Pessoal">👤 Pessoal</option>
+              <option value="Transferência">🔄 Transferência</option>
+              <option value="99 Produção">🚕 99 Produção</option>
+              <option value="Salário">💼 Salário / Renda</option>
+              <option value="Sem categoria">🏷️ Sem categoria</option>
+            </select>
+            <input type="text" id="input-categoria-custom" placeholder="Nova categoria..."
+                   class="hidden w-full mt-1.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-emerald-500 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Subcategoria</label>
+              <button type="button" onclick="alternarNovaSubcategoriaLancamento()" id="btn-toggle-nova-subcat" class="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold cursor-pointer">
+                + Nova
+              </button>
+            </div>
+            <select name="subcategoria" id="subcategoria"
+                    class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              <!-- Preenchido via JS por atualizarSubcategorias() -->
+            </select>
+            <input type="text" id="input-subcategoria-custom" placeholder="Nova subcategoria..."
+                   class="hidden w-full mt-1.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-emerald-500 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Conta Bancária e Situação de Pagamento (2 colunas no desktop) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+          <div id="lanc-wrap-conta-unica">
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Conta Bancária</label>
+            <select name="conta" id="input-conta" 
+                    class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              <option value="Mercado Pago">Mercado Pago</option>
+              <option value="99Pay">99Pay</option>
+              <option value="Dinheiro / Carteira">Dinheiro / Carteira</option>
+              <option value="Mercado Pago Card">Mercado Pago Card (Crédito)</option>
+            </select>
+          </div>
+          <div class="pt-2 sm:pt-4">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" id="input-pago" name="pago" value="1" checked class="w-4 h-4 accent-emerald-500 rounded">
+              <span class="text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                Já liquidado / efetivamente pago
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Responsável pelo Gasto -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Responsável pelo Gasto *</label>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2" id="grid-lanc-responsavel">
+            <button type="button" onclick="definirResponsavelLancamento('Carlos')" data-resp="Carlos"
+                    class="flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              Carlos
+            </button>
+            <button type="button" onclick="definirResponsavelLancamento('Fernanda')" data-resp="Fernanda"
+                    class="flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              Fernanda
+            </button>
+            <button type="button" onclick="definirResponsavelLancamento('Pedro')" data-resp="Pedro"
+                    class="flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              Pedro
+            </button>
+            <button type="button" onclick="definirResponsavelLancamento('Família')" data-resp="Família"
+                    class="flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              Família
+            </button>
+            <button type="button" onclick="definirResponsavelLancamento('Outro')" data-resp="Outro"
+                    class="flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+              Outro
+            </button>
+          </div>
+          <input type="hidden" id="input-responsavel" name="responsavel" value="Carlos">
+          <input type="text" id="input-responsavel-outro" placeholder="Informe o nome do responsável" class="hidden mt-2 w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <!-- Bloco Dividir Pagamento em 2 Contas (Split em Despesas) -->
+        <div id="lanc-bloco-split-container" class="p-3 bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-300">
+              <input type="checkbox" id="lanc-check-split" name="split_pagamento" value="1" onchange="toggleSplitLancamentoPage()" class="rounded text-emerald-600 focus:ring-emerald-500">
+              <span>💳 Dividir despesa em 2 contas</span>
+            </label>
+            <span class="text-[10px] text-slate-400 font-medium">Ex: Mercado Pago + Dinheiro</span>
+          </div>
+          <div id="lanc-campos-split" class="hidden space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Conta 1 (Principal)</label>
+                <select id="lanc-select-split-conta-1" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                  <option value="Mercado Pago" selected>Mercado Pago</option>
+                  <option value="99Pay">99Pay</option>
+                  <option value="Dinheiro / Carteira">Dinheiro / Carteira</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Valor Conta 1 (R$)</label>
+                <input type="text" inputmode="numeric" id="lanc-input-split-valor-1" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); calcularSplitLancamentoPageRestante();"
+                       class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Conta 2</label>
+                <select id="lanc-select-split-conta-2" class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                  <option value="Dinheiro / Carteira" selected>Dinheiro / Carteira</option>
+                  <option value="Mercado Pago">Mercado Pago</option>
+                  <option value="99Pay">99Pay</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Valor Conta 2 (R$)</label>
+                <input type="text" inputmode="numeric" id="lanc-input-split-valor-2" placeholder="R$ 0,00" oninput="aplicarMascaraMoeda(this); validarSplitLancamentoPageManual();"
+                       class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+              </div>
+            </div>
+            <div id="lanc-split-aviso" class="text-[10px] font-semibold text-slate-400">
+              Total dividido: R$ 0,00 de R$ 0,00
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Rodapé fixo (sempre acessível na janela) -->
+      <div class="shrink-0 px-4 py-2.5 sm:px-5 sm:py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex items-center justify-end gap-2">
+        <button type="button" onclick="fecharModalLancamento()" class="touch-target px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800/80 transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-submit-lancamento" class="touch-target px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition shadow-lg shadow-emerald-600/20 cursor-pointer">
+          Salvar Lançamento
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const MAPA_SUBCATEGORIAS = {{ categorias_subcategorias_json | default('{}') | safe }};
+
+  function atualizarSubcategorias(subcatSelecionada = '') {
+    const selCat = document.getElementById('input-categoria');
+    const selSub = document.getElementById('subcategoria');
+    if (!selCat || !selSub) return;
+
+    const cat = selCat.value;
+    const opcoes = MAPA_SUBCATEGORIAS[cat] || ['Outros'];
+
+    selSub.innerHTML = '';
+    opcoes.forEach(sub => {
+      const opt = document.createElement('option');
+      opt.value = sub;
+      opt.textContent = sub;
+      if (subcatSelecionada && sub.toLowerCase() === subcatSelecionada.toLowerCase()) {
+        opt.selected = true;
+      }
+      selSub.appendChild(opt);
+    });
+
+    // Caso a subcategoria salva não esteja na lista padrão, preserva-a como opção
+    if (subcatSelecionada && !opcoes.some(s => s.toLowerCase() === subcatSelecionada.toLowerCase())) {
+      const optExtra = document.createElement('option');
+      optExtra.value = subcatSelecionada;
+      optExtra.textContent = subcatSelecionada;
+      optExtra.selected = true;
+      selSub.appendChild(optExtra);
+    }
+  }
+  let filtroTipoAtual = 'todos';
+  let filtroStatusAtual = '{{ filtro_inicial }}' || 'todos';
+
+  function setFiltroTipo(tipo) {
+    filtroTipoAtual = tipo;
+    filtroStatusAtual = 'todos';
+    atualizarBotoesFiltro();
+    filtrarTabela();
+  }
+
+  function setFiltroStatus(status) {
+    filtroStatusAtual = status;
+    filtroTipoAtual = 'todos';
+    atualizarBotoesFiltro();
+    filtrarTabela();
+  }
+
+  function setFiltroPagaLeve() {
+    filtroStatusAtual = 'pagaleve';
+    filtroTipoAtual = 'todos';
+    atualizarBotoesFiltro();
+    filtrarTabela();
+  }
+
+  function alternarNovaCategoriaLancamento() {
+    const sel = document.getElementById('input-categoria');
+    const inp = document.getElementById('input-categoria-custom');
+    const btn = document.getElementById('btn-toggle-nova-cat');
+    if (inp.classList.contains('hidden')) {
+      inp.classList.remove('hidden');
+      inp.focus();
+      btn.textContent = '✕ Lista';
+    } else {
+      inp.classList.add('hidden');
+      inp.value = '';
+      btn.textContent = '+ Nova';
+    }
+  }
+
+  function alternarNovaSubcategoriaLancamento() {
+    const sel = document.getElementById('subcategoria');
+    const inp = document.getElementById('input-subcategoria-custom');
+    const btn = document.getElementById('btn-toggle-nova-subcat');
+    if (inp.classList.contains('hidden')) {
+      inp.classList.remove('hidden');
+      inp.focus();
+      btn.textContent = '✕ Lista';
+    } else {
+      inp.classList.add('hidden');
+      inp.value = '';
+      btn.textContent = '+ Nova';
+    }
+  }
+
+  function verContasAtrasadas() {
+    setFiltroStatus('atrasadas');
+    const tab = document.getElementById('tabela-transacoes');
+    if (tab) {
+      tab.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function atualizarBotoesFiltro() {
+    document.querySelectorAll('.btn-filtro').forEach(b => {
+      b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent flex items-center gap-1.5 transition';
+    });
+
+    if (filtroTipoAtual === 'despesa') {
+      const b = document.getElementById('btn-filtro-despesa');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1.5 shadow-sm';
+    } else if (filtroTipoAtual === 'receita') {
+      const b = document.getElementById('btn-filtro-receita');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm';
+    } else if (filtroStatusAtual === 'pendente') {
+      const b = document.getElementById('btn-filtro-pendente');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1.5 shadow-sm';
+    } else if (filtroStatusAtual === 'pago') {
+      const b = document.getElementById('btn-filtro-pago');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm';
+    } else if (filtroStatusAtual === 'pagaleve') {
+      const b = document.getElementById('btn-filtro-pagaleve');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-500/25 text-purple-600 dark:text-purple-300 border border-purple-500/40 shadow-sm flex items-center gap-1.5';
+    } else if (filtroStatusAtual === 'atrasadas') {
+      const b = document.getElementById('btn-filtro-atrasadas');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/25 text-amber-600 dark:text-amber-300 border border-amber-500/40 shadow-sm flex items-center gap-1.5';
+    } else {
+      const b = document.getElementById('btn-filtro-todos');
+      if (b) b.className = 'btn-filtro px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm';
+    }
+  }
+
+  let ordemAtual = '{{ ordem_atual }}' || 'crescente';
+
+  function navegarPeriodoComOrdem(periodo) {
+    if (!periodo) return;
+    window.location.href = `/lancamentos?periodo=${encodeURIComponent(periodo)}${ordemAtual ? '&ordem=' + encodeURIComponent(ordemAtual) : ''}`;
+  }
+
+  function atualizarBotoesOrdemUI(ordem) {
+    const btnCrescente = document.getElementById('btn-ordem-crescente');
+    const btnDecrescente = document.getElementById('btn-ordem-decrescente');
+    
+    const classeAtiva = 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 border-slate-300/80 dark:border-slate-700 shadow-2xs';
+    const classeInativa = 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent';
+
+    if (ordem === 'crescente') {
+      if (btnCrescente) {
+        btnCrescente.className = `touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${classeAtiva}`;
+      }
+      if (btnDecrescente) {
+        btnDecrescente.className = `touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${classeInativa}`;
+      }
+    } else {
+      if (btnCrescente) {
+        btnCrescente.className = `touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${classeInativa}`;
+      }
+      if (btnDecrescente) {
+        btnDecrescente.className = `touch-target px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${classeAtiva}`;
+      }
+    }
+  }
+
+  function alterarOrdenacao(novaOrdem) {
+    ordemAtual = (novaOrdem === 'decrescente') ? 'decrescente' : 'crescente';
+    try {
+      localStorage.setItem('oikos_ordem_lancamentos', ordemAtual);
+    } catch (e) {}
+    
+    atualizarBotoesOrdemUI(ordemAtual);
+
+    // Reordenar os elementos do DOM preservando agrupamentos
+    reordenarTabelaDOM(ordemAtual);
+
+    // Atualizar URL sem recarregar a tela preservando parâmetros existentes
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('ordem', ordemAtual);
+      window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+
+    // Preservar busca e filtros ativos
+    filtrarTabela();
+  }
+
+  function reordenarTabelaDOM(ordem) {
+    const tbody = document.querySelector('#tabela-transacoes tbody');
+    if (!tbody) return;
+
+    // Selecionar as linhas de transações do mês (data-mes-passado="0")
+    const linhasMes = Array.from(tbody.querySelectorAll('tr.linha-transacao[data-mes-passado="0"]'));
+    if (linhasMes.length === 0) return;
+
+    // Criar blocos atômicos: cada linha principal emparelhada com sua respectiva linha de detalhe se houver
+    const blocos = [];
+    linhasMes.forEach(linha => {
+      const grupoId = linha.getAttribute('data-grupo-id');
+      let linhaFilha = null;
+      if (grupoId) {
+        linhaFilha = document.getElementById(`detalhes-${grupoId}`);
+      }
+      const dataIso = linha.getAttribute('data-data-iso') || '';
+      const isGrupo = linha.getAttribute('data-is-grupo') === '1' ? 0 : 1;
+      const idNum = parseInt(linha.getAttribute('data-id') || '0', 10);
+      const texto = linha.getAttribute('data-texto') || '';
+
+      blocos.push({
+        linhaPrincipal: linha,
+        linhaFilha: linhaFilha,
+        dataIso: dataIso,
+        isGrupo: isGrupo,
+        idNum: idNum,
+        texto: texto
+      });
+    });
+
+    // Ordenar os blocos pela data completa ISO YYYY-MM-DD
+    blocos.sort((a, b) => {
+      if (a.dataIso !== b.dataIso) {
+        if (ordem === 'crescente') {
+          return a.dataIso.localeCompare(b.dataIso);
+        } else {
+          return b.dataIso.localeCompare(a.dataIso);
+        }
+      }
+      // Desempate estável determinístico: grupos primeiro, depois por ID
+      if (a.isGrupo !== b.isGrupo) {
+        return a.isGrupo - b.isGrupo;
+      }
+      if (a.idNum !== b.idNum) {
+        return (ordem === 'crescente') ? (a.idNum - b.idNum) : (b.idNum - a.idNum);
+      }
+      return a.texto.localeCompare(b.texto);
+    });
+
+    // Reanexar no tbody mantendo integridade perfeita dos pares pai/filho
+    blocos.forEach(b => {
+      tbody.appendChild(b.linhaPrincipal);
+      if (b.linhaFilha) {
+        tbody.appendChild(b.linhaFilha);
+      }
+    });
+  }
+
+  function toggleDetalhesGrupo(grupoId) {
+    const el = document.getElementById(`detalhes-${grupoId}`);
+    const seta = document.getElementById(`seta-${grupoId}`);
+    if (el) {
+      const oculto = el.classList.contains('hidden');
+      if (oculto) {
+        el.classList.remove('hidden');
+        if (seta) {
+          seta.classList.add('rotate-180');
+          seta.setAttribute('aria-expanded', 'true');
+        }
+      } else {
+        el.classList.add('hidden');
+        if (seta) {
+          seta.classList.remove('rotate-180');
+          seta.setAttribute('aria-expanded', 'false');
+        }
+      }
+    }
+  }
+
+  async function baixarGrupo(grupoId, ids, desc, val) {
+    if (!ids || ids.length === 0) return;
+    let valNum = 0;
+    if (typeof val === 'number') {
+      valNum = val;
+    } else if (typeof val === 'string') {
+      valNum = parseFloat(val.replace(/[^0-9,-]+/g, '').replace(',', '.')) || 0;
+    }
+    if (typeof abrirModalBaixaGlobal === 'function') {
+      abrirModalBaixaGlobal({
+        modo: 'grupo',
+        ids: ids,
+        desc: `${desc} (${ids.length} itens)`,
+        valorOriginal: valNum,
+        titulo: 'Registrar Pagamento do Grupo'
+      });
+      return;
+    }
+
+    const btn = document.getElementById(`btn-acao-grupo-${grupoId}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+    }
+
+    try {
+      const res = await fetch('/api/grupo/baixar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transacao_ids: ids })
+      });
+      const data = await res.json();
+      if (data.sucesso) {
+        showToast('Baixa de Grupo Concluída!', data.mensagem);
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        showToast('Erro ao Baixar Grupo', data.erro || 'Falha na operação', true);
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+    }
+  }
+
+  async function desfazerGrupo(grupoId, ids, desc, val) {
+    if (!ids || ids.length === 0) return;
+    const msg = `Deseja desfazer o pagamento de todos os ${ids.length} itens de "${desc}" (${val}) e retornar para pendente?`;
+    if (!confirm(msg)) return;
+
+    const btn = document.getElementById(`btn-acao-grupo-${grupoId}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+    }
+
+    try {
+      const res = await fetch('/api/grupo/desfazer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transacao_ids: ids, motivo: `Reversão em grupo de ${desc}` })
+      });
+      const data = await res.json();
+      if (data.sucesso) {
+        showToast('Pagamentos do Grupo Desfeitos!', data.mensagem);
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        showToast('Erro ao Desfazer Grupo', data.erro || 'Falha na operação', true);
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+    }
+  }
+
+  function filtrarTabela() {
+    const termo = document.getElementById('filtro-busca').value.toLowerCase().trim();
+    const linhas = document.querySelectorAll('.linha-transacao');
+    let visiveis = 0;
+
+    linhas.forEach(linha => {
+      const texto = linha.getAttribute('data-texto') || '';
+      const tipo = linha.getAttribute('data-tipo') || '';
+      const statusPago = linha.getAttribute('data-pago') || '0';
+      const pago = (statusPago === '1');
+      const ehAtrasada = linha.getAttribute('data-atrasada') === '1';
+      const ehMesPassado = linha.getAttribute('data-mes-passado') === '1';
+      const grupoId = linha.getAttribute('data-grupo-id');
+
+      let atendeBusca = termo === '' || texto.includes(termo);
+      let atendeFiltro = false;
+
+      if (filtroStatusAtual === 'atrasadas') {
+        atendeFiltro = ehAtrasada;
+      } else if (filtroStatusAtual === 'pagaleve') {
+        const isPl = linha.getAttribute('data-is-pagaleve') === '1';
+        atendeFiltro = isPl;
+      } else {
+        if (ehMesPassado) {
+          atendeFiltro = false;
+        } else {
+          let atendeTipo = (filtroTipoAtual === 'todos' || tipo === filtroTipoAtual);
+          let atendeStatus = (filtroStatusAtual === 'todos' || 
+                             (filtroStatusAtual === 'pago' && (pago || statusPago === 'paga')) || 
+                             (filtroStatusAtual === 'pendente' && (!pago || statusPago === 'parcial')));
+          atendeFiltro = atendeTipo && atendeStatus;
+        }
+      }
+
+      if (atendeBusca && atendeFiltro) {
+        linha.style.display = '';
+        visiveis++;
+      } else {
+        linha.style.display = 'none';
+        // Se a linha for ocultada, fechar e ocultar detalhes colapsados correspondentes
+        if (grupoId) {
+          const elDet = document.getElementById(`detalhes-${grupoId}`);
+          if (elDet) elDet.classList.add('hidden');
+          const seta = document.getElementById(`seta-${grupoId}`);
+          if (seta) {
+            seta.classList.remove('rotate-180');
+            seta.setAttribute('aria-expanded', 'false');
+          }
+        }
+      }
+    });
+
+    const msgVazio = document.getElementById('msg-sem-lancamentos');
+    if (msgVazio) {
+      if (visiveis === 0) {
+        msgVazio.classList.remove('hidden');
+        if (filtroStatusAtual === 'atrasadas') {
+          msgVazio.textContent = 'Nenhuma conta atrasada encontrada.';
+        } else {
+          msgVazio.textContent = 'Nenhum lançamento encontrado para os filtros selecionados.';
+        }
+      } else {
+        msgVazio.classList.add('hidden');
+      }
+    }
+  }
+
+// =========================================================================
+  // GAVETA LATERAL (DRAWER) DE DETALHES & EDIÇÃO DE LANÇAMENTOS
+  // =========================================================================
+  function parseMoedaFloat(val) {
+    if (!val) return 0;
+    if (typeof val === 'number') return val;
+    const limpo = String(val).replace(/[^0-9,-]+/g, '').replace(',', '.');
+    return parseFloat(limpo) || 0;
+  }
+
+  function formatarValorMoeda(val) {
+    const num = (typeof val === 'number') ? val : parseMoedaFloat(val);
+    return 'R$ ' + num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function aplicarMascaraMoeda(input) {
+    let v = input.value.replace(/\D/g, '');
+    if (!v) {
+      input.value = '';
+      return;
+    }
+    v = (parseInt(v, 10) / 100).toFixed(2) + '';
+    v = v.replace('.', ',');
+    v = v.replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
+    input.value = 'R$ ' + v;
+  }
+
+  let lancamentoAtivoDrawer = null;
+
+  function abrirGavetaEditarLancamentoDireto(id) {
+    console.log('[DRAWER] abrirGavetaEditarLancamentoDireto chamado para id:', id);
+    fecharTodosMenusAcoes();
+    const trigger = document.getElementById('btn-edit-trigger-' + id);
+    const tr = document.getElementById('linha-tr-' + id);
+
+    let dataObj = {};
+    if (trigger) {
+      dataObj = {
+        id: trigger.getAttribute('data-id') || id,
+        data: trigger.getAttribute('data-data') || '',
+        tipo: trigger.getAttribute('data-tipo') || 'despesa',
+        valor: parseFloat(trigger.getAttribute('data-valor') || '0'),
+        descricao: trigger.getAttribute('data-descricao') || '',
+        categoria: trigger.getAttribute('data-categoria') || 'Alimentação',
+        subcategoria: trigger.getAttribute('data-subcategoria') || '',
+        conta: trigger.getAttribute('data-conta') || 'Mercado Pago',
+        pago: trigger.getAttribute('data-pago') === '1',
+        juros: parseFloat(trigger.getAttribute('data-juros') || '0'),
+        desconto: parseFloat(trigger.getAttribute('data-desconto') || '0'),
+        motivo: trigger.getAttribute('data-motivo') || '',
+        grupo_parcelamento: trigger.getAttribute('data-grupo-parcelamento') || '',
+        titular: trigger.getAttribute('data-titular') || 'Carlos',
+        ref_externa: trigger.getAttribute('data-ref-externa') || ''
+      };
+    } else if (tr) {
+      dataObj = {
+        id: tr.getAttribute('data-id') || id,
+        data: tr.getAttribute('data-data-iso') || '',
+        tipo: tr.getAttribute('data-tipo') || 'despesa',
+        valor: parseFloat(tr.getAttribute('data-valor') || '0'),
+        conta: tr.getAttribute('data-conta') || 'Mercado Pago',
+        pago: tr.getAttribute('data-pago') === '1',
+        ref_externa: tr.getAttribute('data-ref-externa') || ''
+      };
+    } else {
+      dataObj = { id: id };
+    }
+
+    lancamentoAtivoDrawer = dataObj;
+
+    document.getElementById('drawer-lanc-id').value = dataObj.id;
+    document.getElementById('drawer-lanc-descricao').value = dataObj.descricao || '';
+
+    let dataFinal = dataObj.data;
+    if (dataObj.ref_externa && dataObj.ref_externa.includes('data_compra:')) {
+      try {
+        dataFinal = dataObj.ref_externa.split('data_compra:')[1].trim().split(' ')[0].substring(0, 10);
+      } catch(e) {}
+    }
+    document.getElementById('drawer-lanc-data').value = dataFinal || new Date().toISOString().substring(0, 10);
+
+    if (dataObj.tipo === 'receita') {
+      document.getElementById('drawer-tipo-receita').checked = true;
+    } else {
+      document.getElementById('drawer-tipo-despesa').checked = true;
+    }
+
+    const valBase = (dataObj.valor - (dataObj.juros || 0) + (dataObj.desconto || 0) > 0) ? (dataObj.valor - (dataObj.juros || 0) + (dataObj.desconto || 0)) : dataObj.valor;
+    document.getElementById('drawer-lanc-valor').value = valBase > 0 ? formatarValorMoeda(valBase) : '';
+    document.getElementById('drawer-lanc-juros').value = (dataObj.juros || 0) > 0 ? formatarValorMoeda(dataObj.juros) : '';
+    document.getElementById('drawer-lanc-desconto').value = (dataObj.desconto || 0) > 0 ? formatarValorMoeda(dataObj.desconto) : '';
+    document.getElementById('drawer-lanc-motivo-ajuste').value = dataObj.motivo || '';
+
+    popularCategoriasDrawer(dataObj.categoria || 'Alimentação', dataObj.subcategoria || '');
+
+    const selConta = document.getElementById('drawer-lanc-conta');
+    if (selConta) {
+      let contaFound = false;
+      for (let i = 0; i < selConta.options.length; i++) {
+        if (selConta.options[i].value.toLowerCase().trim() === (dataObj.conta || '').toLowerCase().trim()) {
+          selConta.selectedIndex = i;
+          contaFound = true;
+          break;
+        }
+      }
+      if (!contaFound && dataObj.conta) {
+        const opt = document.createElement('option');
+        opt.value = dataObj.conta;
+        opt.textContent = dataObj.conta;
+        selConta.appendChild(opt);
+        selConta.value = dataObj.conta;
+      }
+      aoMudarContaDrawerLancamento(selConta.value);
+    }
+
+    let resp = (dataObj.titular || 'Carlos').trim();
+    if (resp.toLowerCase() === 'aparecida') resp = 'Família';
+    if (!resp || resp.toLowerCase() === 'a confirmar') resp = 'Carlos';
+    definirResponsavelDrawerLancamento(resp);
+
+    document.getElementById('drawer-lanc-pago').checked = Boolean(dataObj.pago);
+
+    const grp = dataObj.grupo_parcelamento || '';
+    const RECORRENCIAS_PADRAO = ['copasa', 'cemig', 'youcine', 'wellhub', 'audible', 'claro', 'pós-graduação', 'pos-graduacao', 'internet'];
+    const descLower = (dataObj.descricao || '').toLowerCase();
+    const ehRecorrente = Boolean(
+      (grp && (grp.startsWith('fixa_') || grp.includes('recorrente') || grp.startsWith('parc_'))) ||
+      RECORRENCIAS_PADRAO.some(term => descLower.includes(term))
+    );
+
+    const chkRecorr = document.getElementById('drawer-lanc-recorrente');
+    chkRecorr.checked = ehRecorrente;
+    aoAlternarRecorrenciaDrawer();
+
+    if (ehRecorrente) {
+      if (grp.startsWith('parc_')) {
+        document.getElementById('drawer-termino-parcelado').checked = true;
+      } else {
+        document.getElementById('drawer-termino-fixo').checked = true;
+      }
+      aoMudarTipoTerminoDrawer();
+
+      const blocoEscopo = document.getElementById('bloco-escopo-recorrencia-drawer');
+      if (blocoEscopo) {
+        blocoEscopo.classList.toggle('hidden', !grp);
+      }
+    }
+
+    calcularTotalFinalDrawerLancamento();
+
+    const drawer = document.getElementById('drawer-editar-lancamento');
+    const panel = document.getElementById('drawer-lanc-panel');
+    drawer.classList.remove('pointer-events-none', 'opacity-0');
+    drawer.classList.add('pointer-events-auto', 'opacity-100');
+    panel.classList.remove('translate-x-full');
+    panel.classList.add('translate-x-0');
+    drawer.setAttribute('aria-hidden', 'false');
+
+    setTimeout(() => {
+      document.getElementById('drawer-lanc-descricao').focus();
+    }, 100);
+  }
+
+  function fecharDrawerEditarLancamento() {
+    const drawer = document.getElementById('drawer-editar-lancamento');
+    const panel = document.getElementById('drawer-lanc-panel');
+    if (!drawer || !panel) return;
+    panel.classList.remove('translate-x-0');
+    panel.classList.add('translate-x-full');
+    drawer.classList.remove('opacity-100');
+    drawer.classList.add('opacity-0');
+    drawer.setAttribute('aria-hidden', 'true');
+    setTimeout(() => {
+      drawer.classList.remove('pointer-events-auto');
+      drawer.classList.add('pointer-events-none');
+    }, 300);
+  }
+
+  function aoClicarLinhaLancamento(event, transacaoId) {
+    if (event.target.closest('button, a, input, select, .dropdown-acoes-menu, .menu-dropdown-conteudo')) {
+      return;
+    }
+    abrirGavetaEditarLancamentoDireto(transacaoId);
+  }
+
+  function definirResponsavelDrawerLancamento(resp) {
+    const input = document.getElementById('drawer-lanc-responsavel');
+    if (input) input.value = resp;
+    document.querySelectorAll('.btn-resp-drawer').forEach(b => {
+      const r = b.getAttribute('data-resp');
+      if (r === resp) {
+        b.className = 'btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-emerald-600 text-white border-emerald-600 shadow-sm';
+      } else {
+        b.className = 'btn-resp-drawer flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800';
+      }
+    });
+  }
+
+  function aoMudarContaDrawerLancamento(contaValor) {
+    const sel = document.getElementById('drawer-lanc-conta');
+    const selectedOpt = sel.options[sel.selectedIndex];
+    const tipo = selectedOpt ? selectedOpt.getAttribute('data-tipo') : '';
+    const isCartao = (tipo === 'cartao') || contaValor.toLowerCase().includes('cart') || contaValor.toLowerCase().includes('inter');
+
+    const avisoCartao = document.getElementById('drawer-aviso-migracao-cartao');
+    const avisoConta = document.getElementById('drawer-aviso-conta-bancaria');
+    const lblData = document.getElementById('label-drawer-data');
+
+    if (isCartao) {
+      if (avisoCartao) avisoCartao.classList.remove('hidden');
+      if (avisoConta) avisoConta.classList.add('hidden');
+      if (lblData) lblData.textContent = 'Data da Compra *';
+    } else {
+      if (avisoCartao) avisoCartao.classList.add('hidden');
+      if (avisoConta) avisoConta.classList.remove('hidden');
+      if (lblData) lblData.textContent = 'Data de Vencimento / Realização *';
+    }
+  }
+
+  function aoAlternarRecorrenciaDrawer() {
+    const chk = document.getElementById('drawer-lanc-recorrente');
+    const bloco = document.getElementById('bloco-opcoes-recorrencia-drawer');
+    if (bloco) {
+      bloco.classList.toggle('hidden', !chk.checked);
+    }
+  }
+
+  function aoMudarTipoTerminoDrawer() {
+    const rParc = document.getElementById('drawer-termino-parcelado');
+    const blocoQtd = document.getElementById('bloco-qtd-parcelas-drawer');
+    if (blocoQtd) {
+      blocoQtd.classList.toggle('hidden', !rParc.checked);
+    }
+  }
+
+  function popularCategoriasDrawer(catSelecionada, subcatSelecionada) {
+    const selCat = document.getElementById('drawer-lanc-categoria');
+    if (!selCat) return;
+    selCat.innerHTML = '';
+
+    const categoriasKeys = Object.keys(MAPA_SUBCATEGORIAS || {});
+    categoriasKeys.forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      if (cat.toLowerCase() === (catSelecionada || '').toLowerCase()) {
+        opt.selected = true;
+      }
+      selCat.appendChild(opt);
+    });
+
+    if (!Array.from(selCat.options).some(o => o.value.toLowerCase() === (catSelecionada || '').toLowerCase()) && catSelecionada) {
+      const opt = document.createElement('option');
+      opt.value = catSelecionada;
+      opt.textContent = catSelecionada;
+      opt.selected = true;
+      selCat.appendChild(opt);
+    }
+
+    aoMudarCategoriaDrawer(selCat.value, subcatSelecionada);
+  }
+
+  function aoMudarCategoriaDrawer(cat, subcatPre) {
+    const selSub = document.getElementById('drawer-lanc-subcategoria');
+    if (!selSub) return;
+    selSub.innerHTML = '';
+
+    const subs = (MAPA_SUBCATEGORIAS && MAPA_SUBCATEGORIAS[cat]) ? MAPA_SUBCATEGORIAS[cat] : ['Geral'];
+    subs.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      if (subcatPre && s.toLowerCase() === subcatPre.toLowerCase()) {
+        opt.selected = true;
+      }
+      selSub.appendChild(opt);
+    });
+
+    if (subcatPre && !subs.some(s => s.toLowerCase() === subcatPre.toLowerCase())) {
+      const opt = document.createElement('option');
+      opt.value = subcatPre;
+      opt.textContent = subcatPre;
+      opt.selected = true;
+      selSub.appendChild(opt);
+    }
+  }
+
+  function calcularTotalFinalDrawerLancamento() {
+    const valBase = parseMoedaFloat(document.getElementById('drawer-lanc-valor').value);
+    const juros = parseMoedaFloat(document.getElementById('drawer-lanc-juros').value);
+    const desc = parseMoedaFloat(document.getElementById('drawer-lanc-desconto').value);
+    const total = Math.max(0, valBase + juros - desc);
+    const badge = document.getElementById('drawer-badge-valor-final');
+    if (badge) {
+      badge.textContent = 'Total: ' + formatarValorMoeda(total);
+    }
+  }
+
+  async function salvarEdicaoLancamentoDrawer(event) {
+    event.preventDefault();
+    const btnSalvar = document.getElementById('btn-salvar-drawer-lanc');
+    const txtOriginal = btnSalvar.innerHTML;
+    btnSalvar.disabled = true;
+    btnSalvar.innerHTML = '<span class="inline-block animate-spin mr-1">⏳</span> Salvando...';
+
+    const id = document.getElementById('drawer-lanc-id').value;
+    const tipo = document.querySelector('input[name="tipo"]:checked') ? document.querySelector('input[name="tipo"]:checked').value : 'despesa';
+    const descricao = document.getElementById('drawer-lanc-descricao').value.trim();
+    const data = document.getElementById('drawer-lanc-data').value;
+    const valor = document.getElementById('drawer-lanc-valor').value;
+    const juros = document.getElementById('drawer-lanc-juros').value;
+    const desconto = document.getElementById('drawer-lanc-desconto').value;
+    const motivo_ajuste = document.getElementById('drawer-lanc-motivo-ajuste').value;
+    const categoria = document.getElementById('drawer-lanc-categoria').value;
+    const subcategoria = document.getElementById('drawer-lanc-subcategoria').value;
+    const conta = document.getElementById('drawer-lanc-conta').value;
+    const responsavel = document.getElementById('drawer-lanc-responsavel').value;
+    const pago = document.getElementById('drawer-lanc-pago').checked ? 1 : 0;
+    const recorrente = document.getElementById('drawer-lanc-recorrente').checked ? 1 : 0;
+    const frequencia = document.getElementById('drawer-lanc-frequencia').value;
+    const tipo_termino = document.querySelector('input[name="tipo_termino"]:checked') ? document.querySelector('input[name="tipo_termino"]:checked').value : 'fixo';
+    const total_parcelas = parseInt(document.getElementById('drawer-lanc-total-parcelas').value || '1', 10);
+    const escopo_edicao = document.querySelector('input[name="escopo_edicao"]:checked') ? document.querySelector('input[name="escopo_edicao"]:checked').value : 'somente_esta';
+
+    const payload = {
+      id,
+      tipo,
+      descricao,
+      data,
+      valor,
+      juros,
+      desconto,
+      motivo_ajuste,
+      categoria,
+      subcategoria,
+      conta,
+      responsavel,
+      pago,
+      recorrente,
+      frequencia,
+      tipo_termino,
+      total_parcelas,
+      escopo_edicao
+    };
+
+    try {
+      const resp = await fetch(`/api/lancamentos/${id}/editar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const res = await resp.json();
+      if (resp.ok && res.sucesso) {
+        fecharDrawerEditarLancamento();
+        if (typeof mostrarToast === 'function') {
+          mostrarToast(res.mensagem || 'Lançamento atualizado com sucesso!', 'sucesso');
+        }
+        setTimeout(() => {
+          window.location.reload();
+        }, 300);
+      } else {
+        alert('Erro ao salvar: ' + (res.erro || res.detail || 'Falha ao atualizar lançamento.'));
+        btnSalvar.disabled = false;
+        btnSalvar.innerHTML = txtOriginal;
+      }
+    } catch(err) {
+      alert('Erro de comunicação: ' + err.message);
+      btnSalvar.disabled = false;
+      btnSalvar.innerHTML = txtOriginal;
+    }
+  }
+
+  function excluirLancamentoDoDrawer() {
+    if (!lancamentoAtivoDrawer || !lancamentoAtivoDrawer.id) return;
+    const desc = document.getElementById('drawer-lanc-descricao').value || 'Lançamento';
+    fecharDrawerEditarLancamento();
+    excluirLancamento(lancamentoAtivoDrawer.id, desc);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      fecharDrawerEditarLancamento();
+    }
+  });
+
+  // Baixa com Modal Unificado (Juros, Desconto e Total Dinâmico)
+  function baixarConta(id, desc, val, contaNome, contaId) {
+    const linha = document.getElementById(`linha-tr-${id}`);
+    const valorOriginal = val !== undefined ? val : (linha ? parseFloat(linha.dataset.valor || '0') : 0);
+    const conta = contaNome || (linha ? (linha.dataset.conta || '') : '');
+    const dataTransacao = linha ? (linha.dataset.dataIso || '') : '';
+
+    if (typeof abrirModalBaixaGlobal === 'function') {
+      abrirModalBaixaGlobal({
+        id: id,
+        desc: desc,
+        valorOriginal: valorOriginal,
+        contaNome: conta,
+        contaId: contaId,
+        dataPagamento: dataTransacao,
+        titulo: 'Registrar Pagamento'
+      });
+      return;
+    }
+  }
+
+  // Baixa Direta Fallback
+  async function baixarContaLegado(id, desc) {
+    const btn = document.getElementById(`btn-acao-${id}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+    }
+
+    try {
+      const res = await fetch(`/api/baixa/${id}`, { method: 'POST' });
+      const data = await res.json();
+
+      if (data.sucesso) {
+        // Exibe Toast temporário com opção de [Desfazer]
+        showToast(
+          'Baixa Concluída!', 
+          data.mensagem, 
+          false, 
+          '↩️ Desfazer', 
+          () => confirmarDesfazerPagamento(id, desc, data.valor_baixado ? 'R$ ' + Number(data.valor_baixado).toFixed(2) : '')
+        );
+
+        // Atualizar linha visualmente para PAGA
+        const linha = document.getElementById(`linha-tr-${id}`);
+        if (linha) {
+          linha.setAttribute('data-pago', '1');
+          linha.setAttribute('data-atrasada', '0');
+          const tdStatus = linha.querySelector('.badge-status-pendente');
+          if (tdStatus) {
+            tdStatus.outerHTML = `<span class="badge-status-pago inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Pago
+            </span>`;
+          }
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'bg-emerald-500/15', 'text-emerald-600', 'border-emerald-500/30', 'hover:bg-emerald-500');
+            btn.classList.add('bg-amber-500/15', 'text-amber-600', 'dark:text-amber-400', 'border-amber-500/30', 'hover:bg-amber-500', 'hover:text-white');
+            btn.title = 'Desfazer pagamento (reverter para pendente)';
+            btn.setAttribute('aria-label', `Desfazer pagamento de ${desc}`);
+            btn.onclick = () => confirmarDesfazerPagamento(id, desc, '');
+            btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>`;
+          }
+
+          // Atualizar opção no menu ⋯
+          const menuContainer = document.getElementById(`item-menu-desfazer-container-${id}`);
+          if (menuContainer) {
+            menuContainer.innerHTML = `<button type="button"
+                    onclick="fecharTodosMenusAcoes(); confirmarDesfazerPagamento(${id}, '${desc.replace(/'/g, "\\'")}', '')"
+                    class="w-full flex items-center gap-2 px-3 py-2 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>
+              <span>Desfazer Pagamento</span>
+            </button>`;
+          }
+        }
+      } else {
+        showToast('Erro ao Baixar', data.erro || 'Falha na operação', true);
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+        }
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+      }
+    }
+  }
+
+  // Desfazer Pagamento ou Recebimento com Confirmação e Restauração de Linha
+  async function confirmarDesfazerPagamento(id, desc, val, tipo) {
+    const linha = document.getElementById(`linha-tr-${id}`);
+    const tipoReal = tipo || (linha ? (linha.dataset.tipo || 'despesa') : 'despesa');
+    const isReceita = (tipoReal === 'receita');
+    const termoAcao = isReceita ? 'recebimento' : 'pagamento';
+    const termoTitulo = isReceita ? 'Recebimento Desfeito!' : 'Pagamento Desfeito!';
+
+    const msg = val ? `Deseja realmente desfazer o ${termoAcao} de "${desc}" (${val}) e retornar para pendente?` : `Deseja desfazer o ${termoAcao} de "${desc}" e retornar para pendente?`;
+    if (!confirm(msg)) return;
+
+    const btn = document.getElementById(`btn-acao-${id}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+    }
+
+    try {
+      const res = await fetch(`/api/pagamento/desfazer/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ motivo: `Desfazer ${termoAcao} solicitado pelo usuário em Lançamentos` })
+      });
+      const data = await res.json();
+
+      if (data.sucesso) {
+        showToast(termoTitulo, data.mensagem);
+
+        // Atualizar linha visualmente para PENDENTE / ATRASADA
+        if (linha) {
+          linha.setAttribute('data-pago', '0');
+          const tdStatus = linha.querySelector('.badge-status-pago') || linha.querySelector('.badge-status-pendente');
+          
+          // Verificar se a data original já venceu (apenas para despesas)
+          const dataVenc = data.data_vencimento || '';
+          const hojeStr = new Date().toISOString().slice(0, 10);
+          const ehAtrasada = !isReceita && dataVenc && dataVenc < hojeStr;
+
+          if (ehAtrasada) {
+            linha.setAttribute('data-atrasada', '1');
+            if (tdStatus) {
+              tdStatus.outerHTML = `<span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> Atrasada
+              </span>`;
+            }
+          } else {
+            linha.setAttribute('data-atrasada', '0');
+            if (tdStatus) {
+              tdStatus.outerHTML = `<span class="badge-status-pendente inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Pendente
+              </span>`;
+            }
+          }
+
+          if (btn) {
+            btn.disabled = false;
+            if (isReceita) {
+              // Para receita pendente, ocultamos o botão primário ou definimos ação de receber
+              btn.classList.add('hidden');
+            } else {
+              btn.classList.remove('opacity-50', 'bg-amber-500/15', 'text-amber-600', 'border-amber-500/30', 'hover:bg-amber-500');
+              btn.classList.add('bg-emerald-500/15', 'text-emerald-600', 'dark:text-emerald-400', 'border-emerald-500/30', 'hover:bg-emerald-500', 'hover:text-white');
+              btn.title = 'Registrar pagamento';
+              btn.setAttribute('aria-label', `Registrar pagamento de ${desc}`);
+              btn.onclick = () => baixarConta(id, desc);
+              btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m4.5 12.75 6 6 9-13.5"/></svg>`;
+            }
+          }
+
+          // Atualizar opção no menu ⋯
+          const menuContainer = document.getElementById(`item-menu-desfazer-container-${id}`);
+          if (menuContainer) {
+            if (isReceita) {
+              menuContainer.innerHTML = '';
+            } else {
+              menuContainer.innerHTML = `<button type="button"
+                      onclick="fecharTodosMenusAcoes(); baixarConta(${id}, '${desc.replace(/'/g, "\\'")}')"
+                      class="w-full flex items-center gap-2 px-3 py-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                <span>Registrar Pagamento</span>
+              </button>`;
+            }
+          }
+        }
+      } else {
+        showToast('Erro ao Desfazer', data.erro || 'Falha na reversão', true);
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+        }
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+      }
+    }
+  }
+
+  // Excluir Lançamento com Confirmação
+  async function excluirLancamento(id, desc) {
+    if (!confirm(`Deseja realmente excluir o lançamento "${desc}"? Esta ação removerá o registro.`)) return;
+
+    try {
+      const res = await fetch('/contas/excluir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transacao_id: id, escopo: 'pontual' })
+      });
+      const data = await res.json();
+      if (data.sucesso) {
+        showToast('Lançamento Excluído', data.mensagem);
+        const linha = document.getElementById(`linha-tr-${id}`);
+        if (linha) {
+          linha.remove();
+        }
+      } else {
+        showToast('Erro ao Excluir', data.erro || 'Falha na exclusão', true);
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+    }
+  }
+
+  // Modais
+  function calcularValorFinalLancamento() {
+    const valOriginal = parseValorMonetario(document.getElementById('input-valor')?.value);
+    const juros = parseValorMonetario(document.getElementById('input-juros')?.value);
+    const desconto = parseValorMonetario(document.getElementById('input-desconto')?.value);
+    const valFinal = Math.max(0, valOriginal + juros - desconto);
+    
+    const badge = document.getElementById('badge-valor-final');
+    if (badge) {
+      const fmtFinal = valFinal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (juros > 0 || desconto > 0) {
+        badge.innerHTML = `<span class="text-emerald-500 font-extrabold">Final: R$ ${fmtFinal}</span>`;
+      } else {
+        badge.textContent = `Total Final: R$ ${fmtFinal}`;
+      }
+    }
+    return valFinal;
+  }
+
+  function definirResponsavelLancamento(val) {
+    const inputResp = document.getElementById('input-responsavel');
+    const inputOutro = document.getElementById('input-responsavel-outro');
+    const container = document.getElementById('grid-lanc-responsavel');
+    const respClean = (val || 'Carlos').trim();
+
+    if (inputResp) inputResp.value = respClean;
+
+    if (respClean.toLowerCase() === 'outro') {
+      if (inputOutro) {
+        inputOutro.classList.remove('hidden');
+        inputOutro.focus();
+        if (inputResp) inputResp.value = inputOutro.value || 'Outro';
+        inputOutro.oninput = () => { if (inputResp) inputResp.value = inputOutro.value || 'Outro'; };
+      }
+    } else {
+      if (inputOutro) inputOutro.classList.add('hidden');
+    }
+
+    if (!container) return;
+    const buttons = container.querySelectorAll('[data-resp]');
+    let achou = false;
+
+    buttons.forEach(btn => {
+      const bResp = (btn.getAttribute('data-resp') || '').trim();
+      const isActive = (bResp.toLowerCase() === respClean.toLowerCase());
+
+      if (isActive) {
+        achou = true;
+        // Estado ativo destacado: fundo preenchido, texto em branco semibold, borda ativa e sombra leve
+        btn.className = 'flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-emerald-600 text-white border border-emerald-600 shadow-sm';
+      } else {
+        // Estado neutro inativo
+        btn.className = 'flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700';
+      }
+    });
+
+    if (!achou && respClean && respClean.toLowerCase() !== 'a confirmar') {
+      buttons.forEach(btn => {
+        if ((btn.getAttribute('data-resp') || '').toLowerCase() === 'outro') {
+          btn.className = 'flex items-center justify-center p-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-emerald-600 text-white border border-emerald-600 shadow-sm';
+          if (inputOutro) {
+            inputOutro.classList.remove('hidden');
+            inputOutro.value = respClean;
+          }
+        }
+      });
+    }
+  }
+
+  function abrirModalLancamento() {
+    document.getElementById('input-id').value = '';
+    document.getElementById('input-grupo-parcelamento').value = '';
+    document.getElementById('modal-lancamento-titulo').textContent = 'Novo Lançamento';
+    document.getElementById('modal-lancamento-icone').textContent = '📝';
+    document.getElementById('btn-submit-lancamento').textContent = 'Salvar Lançamento';
+    document.getElementById('radio-tipo-despesa').checked = true;
+    document.getElementById('input-data').value = '{{ hoje_str }}';
+    document.getElementById('input-valor').value = '';
+    document.getElementById('input-juros').value = '';
+    document.getElementById('input-desconto').value = '';
+    document.getElementById('input-motivo-ajuste').value = '';
+    document.getElementById('input-descricao').value = '';
+    document.getElementById('input-categoria').value = 'Alimentação';
+    atualizarSubcategorias();
+    document.getElementById('input-conta').value = 'Mercado Pago';
+    document.getElementById('input-pago').checked = true;
+    definirResponsavelLancamento('Carlos');
+
+    // Reset de identificadores de recorrência e seções expansíveis
+    const blocoRecorr = document.getElementById('bloco-identificacao-recorrencia');
+    if (blocoRecorr) blocoRecorr.classList.add('hidden');
+    const badgeAvulso = document.getElementById('badge-lancamento-avulso');
+    if (badgeAvulso) badgeAvulso.classList.add('hidden');
+    const rEscopo = document.getElementById('escopo-somente-esta');
+    if (rEscopo) rEscopo.checked = true;
+
+    const detalhesJuros = document.getElementById('detalhes-juros-descontos');
+    if (detalhesJuros) detalhesJuros.open = false;
+
+    calcularValorFinalLancamento();
+    document.getElementById('modal-lancamento').classList.remove('hidden');
+    document.getElementById('input-descricao').focus();
+  }
+
+  function abrirModalEditarLancamento(btn) {
+    const id = btn.getAttribute('data-id') || '';
+    const data = btn.getAttribute('data-data') || '{{ hoje_str }}';
+    const tipo = btn.getAttribute('data-tipo') || 'despesa';
+    const valor = parseFloat(btn.getAttribute('data-valor') || '0');
+    const juros = parseFloat(btn.getAttribute('data-juros') || '0');
+    const desconto = parseFloat(btn.getAttribute('data-desconto') || '0');
+    const motivo = btn.getAttribute('data-motivo') || '';
+    const descricao = btn.getAttribute('data-descricao') || '';
+    let categoria = btn.getAttribute('data-categoria') || 'Alimentação';
+    const subcategoria = btn.getAttribute('data-subcategoria') || '';
+    const conta = btn.getAttribute('data-conta') || 'Mercado Pago';
+    const pago = btn.getAttribute('data-pago') === '1';
+    const grp = btn.getAttribute('data-grupo-parcelamento') || '';
+    const statusRateio = btn.getAttribute('data-status-rateio') || '';
+
+    document.getElementById('input-id').value = id;
+    document.getElementById('input-grupo-parcelamento').value = grp;
+    document.getElementById('modal-lancamento-titulo').textContent = 'Editar Lançamento';
+    document.getElementById('modal-lancamento-icone').textContent = '✏️';
+    document.getElementById('btn-submit-lancamento').textContent = 'Salvar Alterações';
+
+    if (tipo === 'receita') {
+      document.getElementById('radio-tipo-receita').checked = true;
+    } else {
+      document.getElementById('radio-tipo-despesa').checked = true;
+    }
+
+    document.getElementById('input-data').value = data;
+    
+    // Valor base original = valor_final - juros + desconto
+    const valBase = (valor - juros + desconto > 0) ? (valor - juros + desconto) : valor;
+    document.getElementById('input-valor').value = valBase > 0 ? formatarValorMoeda(valBase) : '';
+    document.getElementById('input-juros').value = juros > 0 ? formatarValorMoeda(juros) : '';
+    document.getElementById('input-desconto').value = desconto > 0 ? formatarValorMoeda(desconto) : '';
+    document.getElementById('input-motivo-ajuste').value = motivo;
+    document.getElementById('input-descricao').value = descricao;
+
+    const selCat = document.getElementById('input-categoria');
+    if (!Array.from(selCat.options).some(opt => opt.value === categoria)) {
+      const optExtra = document.createElement('option');
+      optExtra.value = categoria;
+      optExtra.textContent = categoria;
+      selCat.appendChild(optExtra);
+    }
+    selCat.value = categoria;
+    atualizarSubcategorias(subcategoria);
+
+    const selConta = document.getElementById('input-conta');
+    if (Array.from(selConta.options).some(opt => opt.value === conta)) {
+      selConta.value = conta;
+    }
+    document.getElementById('input-pago').checked = pago;
+
+    let titularEdicao = (btn.getAttribute('data-titular') || '').trim();
+    if (titularEdicao.toLowerCase() === 'aparecida') titularEdicao = 'Família';
+    if (!titularEdicao || titularEdicao.toLowerCase() === 'a confirmar') titularEdicao = 'Carlos';
+    definirResponsavelLancamento(titularEdicao);
+
+    // Identificação de Recorrência vs Lançamento Avulso
+    const RECORRENCIAS_PADRAO = ['copasa', 'cemig', 'youcine', 'wellhub', 'audible', 'claro', 'pós-graduação', 'pos-graduacao', 'internet'];
+    const descLower = descricao.toLowerCase();
+    const ehRecorrente = Boolean(
+      (grp && (grp.startsWith('fixa_') || grp.includes('recorrente'))) ||
+      statusRateio === 'fixa_recorrente' ||
+      RECORRENCIAS_PADRAO.some(term => descLower.includes(term))
+    );
+
+    const blocoRecorr = document.getElementById('bloco-identificacao-recorrencia');
+    const badgeAvulso = document.getElementById('badge-lancamento-avulso');
+    const badgeInfoRecorr = document.getElementById('badge-info-recorrencia');
+
+    if (ehRecorrente) {
+      if (blocoRecorr) blocoRecorr.classList.remove('hidden');
+      if (badgeAvulso) badgeAvulso.classList.add('hidden');
+      if (badgeInfoRecorr) {
+        badgeInfoRecorr.textContent = grp ? grp.replace('fixa_', '').replace(/_/g, ' ') : 'Recorrente Mensal';
+      }
+      const rEscopo = document.getElementById('escopo-somente-esta');
+      if (rEscopo) rEscopo.checked = true;
+    } else {
+      if (blocoRecorr) blocoRecorr.classList.add('hidden');
+      if (badgeAvulso) badgeAvulso.classList.remove('hidden');
+      const rEscopo = document.getElementById('escopo-somente-esta');
+      if (rEscopo) rEscopo.checked = true;
+    }
+
+    // Seção compacta de Juros/Descontos: aberta se houver valores
+    const detalhesJuros = document.getElementById('detalhes-juros-descontos');
+    if (detalhesJuros) {
+      detalhesJuros.open = (juros > 0 || desconto > 0);
+    }
+
+    calcularValorFinalLancamento();
+    document.getElementById('modal-lancamento').classList.remove('hidden');
+    document.getElementById('input-descricao').focus();
+  }
+
+  function fecharModalLancamento() {
+    document.getElementById('modal-lancamento').classList.add('hidden');
+  }
+
+  function atualizarEstiloTipo() {
+    // Dinâmico caso necessário
+  }
+
+  function formatarValorMoeda(num) {
+    return Number(num || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function aplicarMascaraMoeda(input) {
+    if (!input) return 0.0;
+    const digitos = String(input.value || '').replace(/\D/g, '');
+    if (!digitos) {
+      input.value = '';
+      return 0.0;
+    }
+    const val = parseInt(digitos, 10) / 100;
+    input.value = formatarValorMoeda(val);
+    return val;
+  }
+
+  function parseValorMonetario(val) {
+    if (val === null || val === undefined || val === '') return 0.0;
+    if (typeof val === 'number') return isNaN(val) ? 0.0 : val;
+    const str = String(val).trim();
+    const digitos = str.replace(/\D/g, '');
+    if (!digitos) return 0.0;
+    if (!str.includes('R$') && str.includes('.') && !str.includes(',')) {
+      const flt = parseFloat(str);
+      if (!isNaN(flt)) return flt;
+    }
+    return parseInt(digitos, 10) / 100;
+  }
+
+
+  function toggleSplitLancamentoPage() {
+    const chk = document.getElementById('lanc-check-split');
+    const campos = document.getElementById('lanc-campos-split');
+    const wrapUnica = document.getElementById('lanc-wrap-conta-unica');
+    if (!chk || !campos) return;
+    if (chk.checked) {
+      campos.classList.remove('hidden');
+      if (wrapUnica) wrapUnica.classList.add('hidden');
+      calcularSplitLancamentoPageRestante();
+    } else {
+      campos.classList.add('hidden');
+      if (wrapUnica) wrapUnica.classList.remove('hidden');
+    }
+  }
+
+  function calcularSplitLancamentoPageRestante() {
+    const valOriginal = parseValorMonetario(document.getElementById('input-valor')?.value);
+    const juros = parseValorMonetario(document.getElementById('input-juros')?.value);
+    const desconto = parseValorMonetario(document.getElementById('input-desconto')?.value);
+    const total = Math.max(0, valOriginal + juros - desconto);
+
+    const v1El = document.getElementById('lanc-input-split-valor-1');
+    const v2El = document.getElementById('lanc-input-split-valor-2');
+    const aviso = document.getElementById('lanc-split-aviso');
+
+    let v1 = 0;
+    if (v1El && v1El.value) {
+      v1 = parseValorMonetario(v1El.value);
+    } else if (v1El && total > 0) {
+      v1 = Math.round((total * 0.6) * 100) / 100;
+      v1El.value = formatarValorMoeda(v1);
+    }
+
+    const v2 = Math.max(0, Math.round((total - v1) * 100) / 100);
+    if (v2El) {
+      v2El.value = formatarValorMoeda(v2);
+    }
+
+    if (aviso) {
+      const soma = Math.round((v1 + v2) * 100) / 100;
+      const ok = Math.abs(soma - total) < 0.01 && total > 0;
+      aviso.className = ok ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400' : 'text-[10px] font-bold text-rose-500';
+      aviso.textContent = `Total dividido: R$ ${v1.toFixed(2).replace('.', ',')} + R$ ${v2.toFixed(2).replace('.', ',')} = R$ ${soma.toFixed(2).replace('.', ',')} de R$ ${total.toFixed(2).replace('.', ',')} ${ok ? '✓' : '(Divergente)'}`;
+    }
+  }
+
+  function validarSplitLancamentoPageManual() {
+    const valOriginal = parseValorMonetario(document.getElementById('input-valor')?.value);
+    const juros = parseValorMonetario(document.getElementById('input-juros')?.value);
+    const desconto = parseValorMonetario(document.getElementById('input-desconto')?.value);
+    const total = Math.max(0, valOriginal + juros - desconto);
+
+    const v1 = parseValorMonetario(document.getElementById('lanc-input-split-valor-1')?.value);
+    const v2 = parseValorMonetario(document.getElementById('lanc-input-split-valor-2')?.value);
+    const soma = Math.round((v1 + v2) * 100) / 100;
+    const aviso = document.getElementById('lanc-split-aviso');
+
+    if (aviso) {
+      const ok = Math.abs(soma - total) < 0.01 && total > 0;
+      aviso.className = ok ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400' : 'text-[10px] font-bold text-rose-500';
+      aviso.textContent = `Total dividido: R$ ${v1.toFixed(2).replace('.', ',')} + R$ ${v2.toFixed(2).replace('.', ',')} = R$ ${soma.toFixed(2).replace('.', ',')} de R$ ${total.toFixed(2).replace('.', ',')} ${ok ? '✓' : '(Divergente)'}`;
+    }
+  }
+
+  async function salvarLancamento(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btn-submit-lancamento');
+    const idEdicao = document.getElementById('input-id').value;
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    const form = document.getElementById('form-novo-lancamento');
+    const formData = new FormData(form);
+
+    // Garante que o valor enviado seja o Valor Final (Original + Juros - Desconto)
+    const valOriginal = parseValorMonetario(document.getElementById('input-valor').value);
+    const juros = parseValorMonetario(document.getElementById('input-juros').value);
+    const desconto = parseValorMonetario(document.getElementById('input-desconto').value);
+    const motivoAjuste = document.getElementById('input-motivo-ajuste').value.trim();
+    const valFinal = Math.max(0, valOriginal + juros - desconto);
+
+    formData.set('valor', valFinal.toFixed(2));
+    formData.set('juros', juros.toFixed(2));
+    formData.set('desconto', desconto.toFixed(2));
+    formData.set('motivo_ajuste', motivoAjuste);
+
+    const chkPageSplit = document.getElementById('lanc-check-split');
+    const tipoVal = document.getElementById('input-tipo')?.value || 'despesa';
+    if (!idEdicao && tipoVal === 'despesa' && chkPageSplit && chkPageSplit.checked) {
+      const c1 = document.getElementById('lanc-select-split-conta-1')?.value || 'Mercado Pago';
+      const c2 = document.getElementById('lanc-select-split-conta-2')?.value || 'Dinheiro / Carteira';
+      const v1 = parseValorMonetario(document.getElementById('lanc-input-split-valor-1')?.value);
+      const v2 = parseValorMonetario(document.getElementById('lanc-input-split-valor-2')?.value);
+
+      if (v1 <= 0 || v2 <= 0) {
+        showToast('Atenção', 'Informe valores válidos para ambas as contas no split.', true);
+        btn.disabled = false;
+        btn.textContent = 'Salvar Lançamento';
+        return;
+      }
+      if (Math.abs((v1 + v2) - valFinal) > 0.01) {
+        showToast('Atenção', `A soma das contas (R$ ${(v1+v2).toFixed(2)}) deve ser igual ao total (R$ ${valFinal.toFixed(2)}).`, true);
+        btn.disabled = false;
+        btn.textContent = 'Salvar Lançamento';
+        return;
+      }
+
+      formData.set('split_pagamento', '1');
+      formData.set('conta', c1);
+      formData.set('conta_2', c2);
+      formData.set('valor_1', v1.toFixed(2));
+      formData.set('valor_2', v2.toFixed(2));
+    } else {
+      formData.set('split_pagamento', '0');
+    }
+
+    // Escopo de edição (somente_esta, esta_e_proximas, toda_serie)
+    const rEscopoChecked = document.querySelector('input[name="escopo_edicao"]:checked');
+    if (rEscopoChecked) {
+      formData.set('escopo_edicao', rEscopoChecked.value);
+    } else {
+      formData.set('escopo_edicao', 'somente_esta');
+    }
+
+    const url = idEdicao ? '/api/lancamentos/editar' : '/api/lancamentos';
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.status === 'sucesso' || data.sucesso) {
+        showToast(idEdicao ? 'Lançamento Atualizado!' : 'Lançamento Registrado!', data.mensagem || 'Operação realizada com sucesso!');
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showToast('Erro ao Salvar', data.erro || data.detail || 'Falha ao salvar lançamento', true);
+        btn.disabled = false;
+        btn.textContent = idEdicao ? 'Salvar Alterações' : 'Salvar Lançamento';
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      btn.disabled = false;
+      btn.textContent = idEdicao ? 'Salvar Alterações' : 'Salvar Lançamento';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    atualizarSubcategorias();
+    
+    // Inicialização da ordenação e preferência salva
+    const urlParams = new URLSearchParams(window.location.search);
+    const ordemUrl = urlParams.get('ordem');
+    let ordemPreferida = 'crescente';
+    try {
+      ordemPreferida = localStorage.getItem('oikos_ordem_lancamentos') || 'crescente';
+    } catch(e) {}
+
+    if (!ordemUrl && ordemPreferida && ordemPreferida !== ordemAtual) {
+      alterarOrdenacao(ordemPreferida);
+    } else {
+      if (ordemUrl) {
+        ordemAtual = (ordemUrl === 'decrescente') ? 'decrescente' : 'crescente';
+        try { localStorage.setItem('oikos_ordem_lancamentos', ordemAtual); } catch(e) {}
+      }
+      atualizarBotoesOrdemUI(ordemAtual);
+    }
+
+    if (urlParams.get('filtro') === 'atrasadas') {
+      setFiltroStatus('atrasadas');
+    } else {
+      atualizarBotoesFiltro();
+      filtrarTabela();
+    }
+
+    const modalId = urlParams.get('modal_id') || urlParams.get('editar_id');
+    if (modalId) {
+      setTimeout(() => abrirGavetaEditarLancamentoDireto(modalId), 150);
+    } else if (urlParams.get('novo_lancamento') === '1') {
+      setTimeout(() => abrirModalLancamento(), 150);
+    }
+  });
+</script>
+{% endblock %}

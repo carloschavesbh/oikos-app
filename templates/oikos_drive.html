@@ -2349,8 +2349,25 @@
   async function salvarAbastecimento(event) {
     event.preventDefault();
     const btn = document.getElementById('btn-submit-abastecer');
-    btn.disabled = true;
-    btn.textContent = 'Registrando...';
+    if (btn && btn.disabled) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Registrando...';
+    }
+
+    const _notificarErro = (titulo, msg) => {
+      if (typeof showToast === 'function') {
+        showToast(titulo, msg, true);
+      } else {
+        alert(`${titulo}: ${msg}`);
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Registrar Abastecimento';
+      }
+    };
+
+    const _numBR = (v) => parseFloat(String(v || '0').trim().replace(',', '.')) || 0;
 
     const form = event.target;
     const fd = new FormData(form);
@@ -2361,28 +2378,30 @@
     const descEl = document.getElementById('abast-desconto');
     const chkSplit = document.getElementById('abast-split-toggle');
 
-    const totalPago = parseFloat(vpEl?.value || 0);
+    const totalPago = _numBR(vpEl?.value);
+    const totalLitros = _numBR(ltEl?.value);
+    if (totalPago <= 0 || totalLitros <= 0) {
+      _notificarErro('Dados Inválidos', 'Informe valor pago e litros maiores que zero.');
+      return;
+    }
+
     if (vpEl) fd.set('valor_pago', totalPago.toFixed(2));
-    if (ltEl) fd.set('litros', parseFloat(ltEl.value || 0).toFixed(3));
-    if (vbEl && vbEl.value) fd.set('valor_bomba', parseFloat(vbEl.value || 0).toFixed(2));
-    if (descEl && descEl.value) fd.set('desconto', parseFloat(descEl.value || 0).toFixed(2));
+    if (ltEl) fd.set('litros', totalLitros.toFixed(3));
+    if (vbEl && vbEl.value) fd.set('valor_bomba', _numBR(vbEl.value).toFixed(2));
+    if (descEl && descEl.value) fd.set('desconto', _numBR(descEl.value).toFixed(2));
 
     if (chkSplit && chkSplit.checked) {
       const c1 = document.getElementById('abast-conta-1')?.value || 'Mercado Pago';
       const c2 = document.getElementById('abast-conta-2')?.value || 'Dinheiro / Carteira';
-      const v1 = parseFloat(document.getElementById('abast-valor-pago-1')?.value || 0);
-      const v2 = parseFloat(document.getElementById('abast-valor-pago-2')?.value || 0);
+      const v1 = _numBR(document.getElementById('abast-valor-pago-1')?.value);
+      const v2 = _numBR(document.getElementById('abast-valor-pago-2')?.value);
 
       if (v1 <= 0 || v2 <= 0) {
-        showToast('Atenção', 'Informe valores válidos para ambas as contas.', true);
-        btn.disabled = false;
-        btn.textContent = 'Registrar Abastecimento';
+        _notificarErro('Atenção', 'Informe valores válidos para ambas as contas.');
         return;
       }
       if (Math.abs((v1 + v2) - totalPago) > 0.01) {
-        showToast('Atenção', `A soma (R$ ${(v1+v2).toFixed(2)}) deve ser igual ao total pago (R$ ${totalPago.toFixed(2)}).`, true);
-        btn.disabled = false;
-        btn.textContent = 'Registrar Abastecimento';
+        _notificarErro('Atenção', `A soma (R$ ${(v1+v2).toFixed(2)}) deve ser igual ao total pago (R$ ${totalPago.toFixed(2)}).`);
         return;
       }
 
@@ -2398,19 +2417,16 @@
 
     try {
       const res = await fetch('/motorista/abastecer', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (data.sucesso) {
-        showToast('Abastecimento Salvo!', data.mensagem);
+      let data = {};
+      try { data = await res.json(); } catch (_) { data = {}; }
+      if (res.ok && data.sucesso) {
+        if (typeof showToast === 'function') showToast('Abastecimento Salvo!', data.mensagem);
         setTimeout(() => location.reload(), 500);
       } else {
-        showToast('Erro ao Abastecer', data.erro || 'Falha na gravação', true);
-        btn.disabled = false;
-        btn.textContent = 'Registrar Abastecimento';
+        _notificarErro('Erro ao Abastecer', data.erro || data.detail || `Falha HTTP ${res.status}`);
       }
     } catch (err) {
-      showToast('Erro de Conexão', err.message, true);
-      btn.disabled = false;
-      btn.textContent = 'Registrar Abastecimento';
+      _notificarErro('Erro de Conexão', err.message || 'Falha ao enviar dados.');
     }
   }
 

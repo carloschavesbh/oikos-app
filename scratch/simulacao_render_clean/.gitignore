@@ -1,0 +1,24 @@
+# Materiais externos e de referência confidencial
+/Organizze/
+
+# Python & Ambientes Virtuais
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Bancos de dados temporários, backups e isolados da remodelação
+*.db-journal
+*.db-wal
+*.db-shm
+financas_remodelacao*.db
+temp_*.db
+*.db.bak
+
+# Documentos e extratos confidenciais
+*.pdf
+*.xls
+*.xlsx
+

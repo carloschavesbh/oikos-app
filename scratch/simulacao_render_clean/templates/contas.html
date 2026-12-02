@@ -1,0 +1,1175 @@
+{% extends "base.html" %}
+
+{% block title %}Oikos | Finanças & Operação{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <!-- CABEÇALHO -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-800/80">
+    <div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">Contas & Cofrinhos</h1>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+          Liquidez & Reservas
+        </span>
+      </div>
+      <p class="text-xs text-slate-400 mt-0.5">Visão consolidada das contas de movimentação e envelopes blindados de reserva.</p>
+    </div>
+
+    <!-- Ações e Resumo de Caixa Livre -->
+    <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+      <button onclick="abrirModalNovaConta()" 
+              class="touch-target px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm shadow-emerald-900/20 transition cursor-pointer">
+        <span class="text-sm">➕</span> Nova Conta
+      </button>
+
+      <!-- Resumo de Caixa Livre -->
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-2xl shadow-sm">
+        <span class="text-lg">💵</span>
+        <div>
+          <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Saldo Livre Consolidado</p>
+          <p class="text-base sm:text-lg font-black text-emerald-400">{{ saldo_livre | moeda }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEÇÃO 1: CONTAS DE MOVIMENTAÇÃO REAL -->
+  <div>
+    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+      <span>🏦</span> Contas de Movimentação (Caixa Disponível)
+    </h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4 w-full">
+      {% for c in contas_movimentacao %}
+      {% set conta = c %}
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm relative overflow-hidden transition hover:border-slate-300 dark:hover:border-slate-700">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2.5">
+            <!-- Círculo com Logo Oficial SVG -->
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center p-1 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70 shrink-0 shadow-sm overflow-hidden">
+              <img src="/static/img/bancos/{{ c.icone or (c.nome | icone_banco) }}" 
+                   onerror="this.onerror=null; this.src='/static/img/bancos/carteira.svg';" 
+                   alt="{{ c.nome }}" 
+                   class="w-full h-full object-contain rounded-full">
+            </div>
+            <div>
+              <h3 class="font-extrabold text-slate-900 dark:text-white text-sm">{{ c.nome }}</h3>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">{{ c.subtitulo }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border" style="color: {{ c.cor }}; border-color: {{ c.cor }}40; background-color: {{ c.cor }}15;">
+              {{ c.tag }}
+            </span>
+            <button type="button"
+                    onclick="abrirModalEditarConta({{ c.id }})" 
+                    data-id="{{ c.id }}"
+                    data-nome="{{ c.nome }}"
+                    data-saldo="{{ c.saldo_atual }}"
+                    data-saldo-inicial="{{ c.saldo_inicial or c.saldo_atual }}"
+                    data-tipo="{{ c.tipo }}"
+                    data-icone="{{ c.icone }}"
+                    data-cor="{{ c.cor }}"
+                    data-nao-somar="{{ 'true' if c.incluir_saldo_consolidado == 0 else 'false' }}"
+                    title="Editar Conta" 
+                    class="btn-editar-conta p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-end justify-between">
+          <div>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Saldo Livre Disponível</p>
+            <p class="text-2xl font-black text-slate-900 dark:text-white">{{ c.saldo_atual | moeda }}</p>
+          </div>
+          <div class="text-right flex flex-col items-end">
+            {% if c.incluir_saldo_consolidado == 0 %}
+            <span class="text-[9px] font-bold text-amber-500 dark:text-amber-400">Fora do Saldo Geral</span>
+            {% endif %}
+            <span class="text-xs text-slate-400 dark:text-slate-500">ID #{{ c.id }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- SEÇÃO 2: COFRINHOS DE RESERVA (ENVELOPES BLINDADOS) -->
+  <div>
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+        <span>🎯</span> Cofrinhos & Reservas Planejadas
+      </h2>
+      <span class="text-xs text-slate-400">Total Reservado: <strong class="text-amber-400">{{ total_reservas | moeda }}</strong></span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 w-full">
+      {% for cof in cofrinhos %}
+      <div class="bg-slate-900/80 border border-slate-800 hover:border-slate-700 rounded-2xl p-4 shadow-sm flex flex-col justify-between transition group">
+        <div>
+          <!-- Topo do Card -->
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">
+                {% if 'ipva' in cof.nome | lower %}🚗
+                {% elif 'bv' in cof.nome | lower %}🏦
+                {% elif 'rubens' in cof.nome | lower %}👤
+                {% elif 'casa' in cof.nome | lower %}🏠
+                {% elif 'mercado' in cof.nome | lower %}🛒
+                {% else %}🛡️{% endif %}
+              </span>
+              <div>
+                <h3 class="font-bold text-white text-sm group-hover:text-amber-300 transition leading-tight">
+                  {{ cof.nome }}
+                </h3>
+                <p class="text-[10px] text-slate-400 line-clamp-1">{{ cof.objetivo or 'Reserva dedicada' }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Finalidade do Cofrinho -->
+          <div class="mt-2 flex items-center justify-between">
+            <span class="text-[9px] px-2 py-0.5 rounded-full font-semibold border {% if cof.finalidade == 'envelope' %}bg-blue-500/10 text-blue-400 border-blue-500/20{% elif cof.finalidade == 'reserva_seguranca' %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20{% elif cof.finalidade == 'objetivo' %}bg-amber-500/10 text-amber-400 border-amber-500/20{% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+              {% if cof.finalidade == 'envelope' %}✉️ Envelope
+              {% elif cof.finalidade == 'reserva_seguranca' %}🛡️ Reserva de Segurança
+              {% elif cof.finalidade == 'objetivo' %}🎯 Objetivo
+              {% else %}📦 Outro / Não Definida{% endif %}
+            </span>
+            <a href="/objetivos#secao-finalidades-cofrinhos" title="Alterar finalidade em Objetivos" class="text-[10px] text-slate-400 hover:text-amber-400 transition">
+              Alterar ➔
+            </a>
+          </div>
+
+          <!-- Métricas de Saldo e Meta -->
+          <div class="mt-3 space-y-2">
+            <div class="flex items-end justify-between">
+              <div>
+                <p class="text-[10px] text-slate-400">Saldo Atual</p>
+                <p class="text-lg font-black text-amber-400">{{ cof.saldo_confirmado | moeda }}</p>
+              </div>
+              {% if cof.meta_valor and cof.meta_valor > 0 %}
+              <div class="text-right">
+                <p class="text-[10px] text-slate-400">Meta</p>
+                <p class="text-xs font-bold text-slate-300">{{ cof.meta_valor | moeda }}</p>
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- Barra de Progresso se houver meta -->
+            {% if cof.meta_valor and cof.meta_valor > 0 %}
+            {% set pct = (cof.saldo_confirmado / cof.meta_valor * 100) if cof.meta_valor > 0 else 0 %}
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                <span>Progresso</span>
+                <span class="font-bold text-amber-400">{{ "%.1f"|format(pct) }}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 rounded-full transition-all duration-500" style="width: {{ [pct, 100]|min }}%"></div>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Botões de Ação Direta -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2.5">
+          <button onclick="abrirModalGuardar({{ cof.id }}, '{{ cof.nome }}')" 
+                  class="touch-target min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow transition cursor-pointer">
+            <span>➕</span> Guardar
+          </button>
+          <button onclick="abrirModalResgatar({{ cof.id }}, '{{ cof.nome }}', {{ cof.saldo_confirmado }})" 
+                  class="touch-target min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border border-slate-700 transition cursor-pointer">
+            <span>↩️</span> Resgatar
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL GUARDAR NO COFRINHO -->
+<div id="modal-guardar" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">💰</span>
+        <h3 class="font-bold text-white text-base">Guardar no Cofrinho</h3>
+      </div>
+      <button onclick="fecharModalGuardar()" class="text-slate-400 hover:text-white p-1">✕</button>
+    </div>
+
+    <form onsubmit="executarGuardar(event)" class="space-y-3.5">
+      <input type="hidden" id="guardar-cof-id">
+      
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Cofrinho de Destino</label>
+        <input type="text" id="guardar-cof-nome" readonly 
+               class="w-full px-3 py-2 bg-slate-950/60 border border-slate-800 rounded-xl text-xs sm:text-sm text-amber-400 font-bold focus:outline-none">
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Valor a Guardar (R$)</label>
+        <input type="number" step="0.01" min="0.01" id="guardar-valor" placeholder="0,00" required 
+               class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-black focus:outline-none focus:border-emerald-500">
+        <p class="text-[10px] text-slate-500 mt-1">Sai do Mercado Pago (Saldo livre: {{ mp_saldo | moeda }})</p>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Observação (Opcional)</label>
+        <input type="text" id="guardar-obs" placeholder="Ex: Reserva semanal turno 99" 
+               class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-800">
+        <button type="button" onclick="fecharModalGuardar()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-slate-800/80 transition">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-submit-guardar" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition shadow-lg shadow-emerald-600/20">
+          Confirmar Aporte
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL RESGATAR DO COFRINHO -->
+<div id="modal-resgatar" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">↩️</span>
+        <h3 class="font-bold text-white text-base">Resgatar do Cofrinho</h3>
+      </div>
+      <button onclick="fecharModalResgatar()" class="text-slate-400 hover:text-white p-1">✕</button>
+    </div>
+
+    <form onsubmit="executarResgatar(event)" class="space-y-3.5">
+      <input type="hidden" id="resgatar-cof-id">
+      
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Cofrinho de Origem</label>
+        <input type="text" id="resgatar-cof-nome" readonly 
+               class="w-full px-3 py-2 bg-slate-950/60 border border-slate-800 rounded-xl text-xs sm:text-sm text-amber-400 font-bold focus:outline-none">
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Valor a Resgatar (R$)</label>
+          <span class="text-[10px] text-slate-400">Disponível: <strong id="resgatar-saldo-disp" class="text-amber-400">R$ 0,00</strong></span>
+        </div>
+        <input type="number" step="0.01" min="0.01" id="resgatar-valor" placeholder="0,00" required 
+               class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-black focus:outline-none focus:border-emerald-500">
+        <p class="text-[10px] text-slate-500 mt-1">Retorna para a conta Mercado Pago como saldo livre</p>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Motivo / Observação</label>
+        <input type="text" id="resgatar-obs" placeholder="Ex: Pagamento de boleto essencial" 
+               class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500">
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-800">
+        <button type="button" onclick="fecharModalResgatar()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-slate-800/80 transition">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-submit-resgatar" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition shadow-lg shadow-amber-600/20">
+          Confirmar Resgate
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 1: NOVA CONTA (CENTRALIZADO)                                       -->
+<!-- ========================================================================= -->
+<div id="modalNovaConta" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 my-auto">
+    
+    <!-- Topo do Modal com Preview do Logo -->
+    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-3">
+        <div id="nova-conta-preview-container" class="w-12 h-12 rounded-full flex items-center justify-center p-1.5 bg-white dark:bg-slate-800 border-2 shadow-sm shrink-0 overflow-hidden transition-all duration-300" style="border-color: #009ee3;">
+          <img id="nova-conta-preview-img" src="/static/img/bancos/mercadopago.svg" 
+               onerror="this.onerror=null; this.src='/static/img/bancos/banco_default.svg';" 
+               alt="Banco" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">Nova Conta Bancária</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Cadastre uma nova instituição com logo e saldo inicial</p>
+        </div>
+      </div>
+      <button type="button" onclick="fecharModalNovaConta()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg transition cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Formulário Nova Conta -->
+    <form id="form-nova-conta" onsubmit="executarSalvarNovaConta(event)" class="space-y-4">
+      <input type="hidden" id="nova-conta-icone" name="icone" value="mercadopago.svg">
+      <input type="hidden" id="nova-conta-cor" name="cor" value="#009ee3">
+      <input type="hidden" id="nova-conta-tipo" name="tipo" value="digital">
+
+      <!-- CAMPO 1: SELETOR DE ÍCONE DO BANCO / INSTITUIÇÃO -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            Ícone da Instituição / Banco
+          </label>
+          <span id="nova-conta-label-banco" class="text-xs font-bold text-blue-600 dark:text-blue-400">
+            Mercado Pago
+          </span>
+        </div>
+
+        <!-- Seletor Dropdown com Prévia Integrada -->
+        <div class="flex items-center gap-2.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="w-8 h-8 rounded-full p-1 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 shrink-0 overflow-hidden flex items-center justify-center">
+            <img id="nova-conta-select-preview-mini" src="/static/img/bancos/mercadopago.svg" class="w-full h-full object-contain" alt="Mini Preview">
+          </div>
+          <select id="nova-conta-select-icone" onchange="selecionarIconeNovaConta(this.value, true)"
+                  class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="mercadopago.svg">Mercado Pago</option>
+            <option value="nubank.svg">Nubank</option>
+            <option value="99pay.svg">99Pay</option>
+            <option value="inter.svg">Banco Inter</option>
+            <option value="itau.svg">Itaú</option>
+            <option value="bradesco.svg">Bradesco</option>
+            <option value="caixa.svg">Caixa Econômica</option>
+            <option value="santander.svg">Santander</option>
+            <option value="bb.svg">Banco do Brasil</option>
+            <option value="c6.svg">C6 Bank</option>
+            <option value="carteira.svg">Dinheiro / Carteira</option>
+            <option value="banco_default.svg">Outro / Padrão</option>
+          </select>
+        </div>
+
+        <!-- Grade Visual com Miniaturas dos 12 SVGs -->
+        <div class="mt-2 p-2 bg-slate-50/70 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+          <p class="text-[10px] text-slate-400 dark:text-slate-400 mb-1.5 font-semibold">Ou escolha na grade rápida:</p>
+          <div id="nova-conta-grid-icones" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-36 overflow-y-auto pr-1">
+            <!-- Gerado via JS com os 12 bancos -->
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPO 2: NOME DA CONTA -->
+      <div>
+        <label for="nova-conta-nome" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+          Nome da Conta
+        </label>
+        <input type="text" id="nova-conta-nome" name="nome" required 
+               placeholder="Ex: Mercado Pago, Nubank, Itaú..." 
+               class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-blue-500 transition">
+      </div>
+
+      <!-- CAMPO 3: SALDO INICIAL E TIPO DE CONTA -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="nova-conta-saldo" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            Saldo Inicial (R$)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-2.5 text-xs font-bold text-slate-400">R$</span>
+            <input type="number" step="0.01" id="nova-conta-saldo" name="saldo" 
+                   placeholder="0,00" 
+                   class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-bold focus:outline-none focus:border-blue-500 transition">
+          </div>
+        </div>
+
+        <div>
+          <label for="nova-conta-select-tipo" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            Tipo de Conta
+          </label>
+          <select id="nova-conta-select-tipo" onchange="atualizarTipoNovaConta(this.value)"
+                  class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="digital">Conta Digital</option>
+            <option value="corrente">Conta Corrente</option>
+            <option value="poupanca">Poupança</option>
+            <option value="dinheiro">Carteira / Espécie</option>
+            <option value="investimento">Investimentos</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- CAMPO 4: COR DA CONTA -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+          Cor de Identificação
+        </label>
+        <div class="flex items-center gap-2">
+          <input type="color" id="nova-conta-cor-picker" onchange="mudarCorNovaConta(this.value)" 
+                 value="#009ee3"
+                 class="w-9 h-9 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer bg-transparent">
+          <div id="nova-conta-paleta-cores" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Paleta injetada via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPO 5: NÃO SOMAR NO SALDO GERAL -->
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" id="nova-conta-check-nao-somar" name="nao_somar" 
+                 class="w-4 h-4 mt-0.5 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-700 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-slate-800 dark:text-slate-200">Não somar no Saldo Geral</span>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">Ignora o saldo desta conta na soma do Caixa Consolidado da Visão Geral.</p>
+          </div>
+        </label>
+      </div>
+
+      <!-- BOTÕES DE AÇÃO -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+        <button type="button" onclick="fecharModalNovaConta()" 
+                class="touch-target px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-submit-nova-conta" 
+                class="touch-target px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-900/30 transition cursor-pointer">
+          Salvar Conta
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 2: EDITAR CONTA (CENTRALIZADO)                                     -->
+<!-- ========================================================================= -->
+<div id="modalEditarConta" data-alias="modal-conta" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 my-auto">
+    
+    <!-- Topo do Modal com Preview do Logo -->
+    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-3">
+        <div id="editar-conta-preview-container" class="w-12 h-12 rounded-full flex items-center justify-center p-1.5 bg-white dark:bg-slate-800 border-2 shadow-sm shrink-0 overflow-hidden transition-all duration-300" style="border-color: #009ee3;">
+          <img id="editar-conta-preview-img" src="/static/img/bancos/mercadopago.svg" 
+               onerror="this.onerror=null; this.src='/static/img/bancos/banco_default.svg';" 
+               alt="Banco" class="w-full h-full object-contain">
+        </div>
+        <div>
+          <h3 id="editar-conta-titulo" class="text-base sm:text-lg font-black text-slate-900 dark:text-white">Editar Conta</h3>
+          <p id="editar-conta-subtitulo" class="text-xs text-slate-500 dark:text-slate-400">Personalize dados da instituição e saldo bancário</p>
+        </div>
+      </div>
+      <button type="button" onclick="fecharModalEditarConta()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg transition cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Formulário Editar Conta -->
+    <form id="form-editar-conta" onsubmit="executarSalvarEditarConta(event)" class="space-y-4">
+      <input type="hidden" id="editar-conta-id" name="id" value="0">
+      <input type="hidden" id="editar-conta-icone" name="icone" value="mercadopago.svg">
+      <input type="hidden" id="editar-conta-cor" name="cor" value="#009ee3">
+      <input type="hidden" id="editar-conta-tipo" name="tipo" value="digital">
+
+      <!-- CAMPO 1: SELETOR DE ÍCONE DO BANCO / INSTITUIÇÃO -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            Ícone da Instituição / Banco
+          </label>
+          <span id="editar-conta-label-banco" class="text-xs font-bold text-blue-600 dark:text-blue-400">
+            Mercado Pago
+          </span>
+        </div>
+
+        <!-- Seletor Dropdown com Prévia Integrada -->
+        <div class="flex items-center gap-2.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="w-8 h-8 rounded-full p-1 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 shrink-0 overflow-hidden flex items-center justify-center">
+            <img id="editar-conta-select-preview-mini" src="/static/img/bancos/mercadopago.svg" class="w-full h-full object-contain" alt="Mini Preview">
+          </div>
+          <select id="editar-conta-select-icone" onchange="selecionarIconeEditarConta(this.value, false)"
+                  class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="mercadopago.svg">Mercado Pago</option>
+            <option value="nubank.svg">Nubank</option>
+            <option value="99pay.svg">99Pay</option>
+            <option value="inter.svg">Banco Inter</option>
+            <option value="itau.svg">Itaú</option>
+            <option value="bradesco.svg">Bradesco</option>
+            <option value="caixa.svg">Caixa Econômica</option>
+            <option value="santander.svg">Santander</option>
+            <option value="bb.svg">Banco do Brasil</option>
+            <option value="c6.svg">C6 Bank</option>
+            <option value="carteira.svg">Dinheiro / Carteira</option>
+            <option value="banco_default.svg">Outro / Padrão</option>
+          </select>
+        </div>
+
+        <!-- Grade Visual com Miniaturas dos 12 SVGs -->
+        <div class="mt-2 p-2 bg-slate-50/70 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+          <p class="text-[10px] text-slate-400 dark:text-slate-400 mb-1.5 font-semibold">Ou escolha na grade rápida:</p>
+          <div id="editar-conta-grid-icones" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-36 overflow-y-auto pr-1">
+            <!-- Gerado via JS com os 12 bancos -->
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPO 2: NOME DA CONTA -->
+      <div>
+        <label for="editar-conta-nome" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+          Nome da Conta
+        </label>
+        <input type="text" id="editar-conta-nome" name="nome" required 
+               placeholder="Ex: Mercado Pago, Nubank, Itaú..." 
+               class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-blue-500 transition">
+      </div>
+
+      <!-- CAMPO 3: SALDO ATUAL E TIPO DE CONTA -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="editar-conta-saldo" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            Saldo Atual (R$)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-2.5 text-xs font-bold text-slate-400">R$</span>
+            <input type="number" step="0.01" id="editar-conta-saldo" name="saldo" required 
+                   placeholder="0,00" 
+                   class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-bold focus:outline-none focus:border-blue-500 transition">
+          </div>
+        </div>
+
+        <div>
+          <label for="editar-conta-select-tipo" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            Tipo de Conta
+          </label>
+          <select id="editar-conta-select-tipo" onchange="atualizarTipoEditarConta(this.value)"
+                  class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="digital">Conta Digital</option>
+            <option value="corrente">Conta Corrente</option>
+            <option value="poupanca">Poupança</option>
+            <option value="dinheiro">Carteira / Espécie</option>
+            <option value="investimento">Investimentos</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- CAMPO 4: COR DA CONTA -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+          Cor de Identificação
+        </label>
+        <div class="flex items-center gap-2">
+          <input type="color" id="editar-conta-cor-picker" onchange="mudarCorEditarConta(this.value)" 
+                 value="#009ee3"
+                 class="w-9 h-9 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer bg-transparent">
+          <div id="editar-conta-paleta-cores" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Paleta injetada via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPO 5: NÃO SOMAR NO SALDO GERAL -->
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" id="editar-conta-check-nao-somar" name="nao_somar" 
+                 class="w-4 h-4 mt-0.5 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-700 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-slate-800 dark:text-slate-200">Não somar no Saldo Geral</span>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">Ignora o saldo desta conta na soma do Caixa Consolidado da Visão Geral.</p>
+          </div>
+        </label>
+      </div>
+
+      <!-- BOTÕES DE AÇÃO -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <button type="button" id="btn-excluir-conta" onclick="executarRemoverConta()" 
+                class="text-xs text-rose-500 hover:text-rose-600 font-bold px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
+          🗑️ Excluir Conta
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="fecharModalEditarConta()" 
+                  class="touch-target px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-submit-editar-conta" 
+                  class="touch-target px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-900/30 transition cursor-pointer">
+            Salvar Alterações
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Dados de contas injetados para resgate instantâneo sem erros
+  const CONTAS_CADASTRADAS = {{ contas_movimentacao | tojson }};
+
+  // Os 12 ícones oficiais e configurações mapeadas para static/img/bancos/
+  const BANCOS_12 = [
+    { slug: 'mercadopago.svg', nome: 'Mercado Pago', cor: '#009ee3', tipo: 'digital' },
+    { slug: 'nubank.svg', nome: 'Nubank', cor: '#820ad1', tipo: 'digital' },
+    { slug: '99pay.svg', nome: '99Pay', cor: '#fab612', tipo: 'digital' },
+    { slug: 'inter.svg', nome: 'Banco Inter', cor: '#ff7a00', tipo: 'digital' },
+    { slug: 'itau.svg', nome: 'Itaú', cor: '#ec7000', tipo: 'corrente' },
+    { slug: 'bradesco.svg', nome: 'Bradesco', cor: '#cc092f', tipo: 'corrente' },
+    { slug: 'caixa.svg', nome: 'Caixa Econômica', cor: '#005ca9', tipo: 'corrente' },
+    { slug: 'santander.svg', nome: 'Santander', cor: '#cc0000', tipo: 'corrente' },
+    { slug: 'bb.svg', nome: 'Banco do Brasil', cor: '#003882', tipo: 'corrente' },
+    { slug: 'c6.svg', nome: 'C6 Bank', cor: '#242424', tipo: 'digital' },
+    { slug: 'carteira.svg', nome: 'Dinheiro / Carteira', cor: '#10b981', tipo: 'dinheiro' },
+    { slug: 'banco_default.svg', nome: 'Outro / Padrão', cor: '#475569', tipo: 'corrente' }
+  ];
+
+  function getIconeUrl(slug) {
+    if (!slug) return '/static/img/bancos/banco_default.svg';
+    const clean = slug.split('/').pop();
+    return `/static/img/bancos/${clean}`;
+  }
+
+  // --- Renderização de Grades de Miniaturas (Nova Conta e Editar Conta) ---
+  function renderizarGradesBancos() {
+    ['nova-conta', 'editar-conta'].forEach(prefix => {
+      const container = document.getElementById(`${prefix}-grid-icones`);
+      if (!container) return;
+      container.innerHTML = '';
+
+      BANCOS_12.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.slug = b.slug;
+        btn.className = `btn-grid-icone-${prefix} flex flex-col items-center justify-center p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 transition cursor-pointer text-center group`;
+        btn.onclick = () => {
+          if (prefix === 'nova-conta') {
+            selecionarIconeNovaConta(b.slug, true);
+          } else {
+            selecionarIconeEditarConta(b.slug, false);
+          }
+        };
+
+        btn.innerHTML = `
+          <div class="w-7 h-7 rounded-full flex items-center justify-center p-0.5 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-xs shrink-0 overflow-hidden">
+            <img src="${getIconeUrl(b.slug)}" onerror="this.onerror=null; this.src='/static/img/bancos/banco_default.svg';" alt="${b.nome}" class="w-full h-full object-contain">
+          </div>
+          <span class="text-[9px] font-bold text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white mt-1 line-clamp-1 leading-tight">${b.nome.split('/')[0].trim()}</span>
+        `;
+        container.appendChild(btn);
+      });
+    });
+
+    renderizarPaletasCores();
+  }
+
+  function renderizarPaletasCores() {
+    const cores = ['#009ee3', '#820ad1', '#fab612', '#ff7a00', '#ec7000', '#cc092f', '#005ca9', '#003882', '#cc0000', '#242424', '#10b981', '#475569'];
+    ['nova-conta', 'editar-conta'].forEach(prefix => {
+      const el = document.getElementById(`${prefix}-paleta-cores`);
+      if (!el) return;
+      el.innerHTML = cores.map(c => `
+        <button type="button" onclick="${prefix === 'nova-conta' ? 'mudarCorNovaConta' : 'mudarCorEditarConta'}('${c}')" 
+                class="w-5 h-5 rounded-full border border-white dark:border-slate-800 shadow-xs hover:scale-110 transition cursor-pointer" 
+                style="background-color: ${c};" title="${c}"></button>
+      `).join('');
+    });
+  }
+
+  // --- Funções de Seleção de Ícone: Nova Conta ---
+  function selecionarIconeNovaConta(slug, atualizarNome = true) {
+    const limpo = (slug || 'mercadopago.svg').split('/').pop();
+    const banco = BANCOS_12.find(b => b.slug === limpo) || BANCOS_12[0];
+
+    const inputIcone = document.getElementById('nova-conta-icone');
+    if (inputIcone) inputIcone.value = banco.slug;
+    const selectIcone = document.getElementById('nova-conta-select-icone');
+    if (selectIcone) selectIcone.value = banco.slug;
+
+    mudarCorNovaConta(banco.cor);
+    atualizarTipoNovaConta(banco.tipo);
+
+    const labelBanco = document.getElementById('nova-conta-label-banco');
+    if (labelBanco) {
+      labelBanco.textContent = banco.nome;
+      labelBanco.style.color = banco.cor;
+    }
+
+    const previewContainer = document.getElementById('nova-conta-preview-container');
+    if (previewContainer) previewContainer.style.borderColor = banco.cor;
+    const previewImg = document.getElementById('nova-conta-preview-img');
+    if (previewImg) previewImg.src = getIconeUrl(banco.slug);
+    const previewMini = document.getElementById('nova-conta-select-preview-mini');
+    if (previewMini) previewMini.src = getIconeUrl(banco.slug);
+
+    if (atualizarNome) {
+      const inputNome = document.getElementById('nova-conta-nome');
+      if (inputNome && (!inputNome.value || BANCOS_12.some(x => x.nome.toLowerCase() === inputNome.value.trim().toLowerCase()))) {
+        inputNome.value = banco.nome;
+      }
+    }
+
+    // Destaque visual na grade
+    document.querySelectorAll('.btn-grid-icone-nova-conta').forEach(btn => {
+      if (btn.dataset.slug === banco.slug) {
+        btn.className = 'btn-grid-icone-nova-conta flex flex-col items-center justify-center p-1.5 rounded-xl border-2 border-blue-500 bg-blue-50/80 dark:bg-blue-900/30 ring-2 ring-blue-500/30 transition cursor-pointer text-center group';
+      } else {
+        btn.className = 'btn-grid-icone-nova-conta flex flex-col items-center justify-center p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 transition cursor-pointer text-center group';
+      }
+    });
+  }
+
+  function mudarCorNovaConta(cor) {
+    const elCor = document.getElementById('nova-conta-cor');
+    if (elCor) elCor.value = cor;
+    const elPicker = document.getElementById('nova-conta-cor-picker');
+    if (elPicker) elPicker.value = cor;
+    const previewContainer = document.getElementById('nova-conta-preview-container');
+    if (previewContainer) previewContainer.style.borderColor = cor;
+  }
+
+  function atualizarTipoNovaConta(tipo) {
+    const elTipo = document.getElementById('nova-conta-tipo');
+    if (elTipo) elTipo.value = tipo;
+    const selectTipo = document.getElementById('nova-conta-select-tipo');
+    if (selectTipo) selectTipo.value = tipo;
+  }
+
+  // --- Funções de Seleção de Ícone: Editar Conta ---
+  function selecionarIconeEditarConta(slug, atualizarNome = false) {
+    const limpo = (slug || 'mercadopago.svg').split('/').pop();
+    const banco = BANCOS_12.find(b => b.slug === limpo) || { slug: limpo, nome: 'Personalizado', cor: '#009ee3', tipo: 'digital' };
+
+    const inputIcone = document.getElementById('editar-conta-icone');
+    if (inputIcone) inputIcone.value = banco.slug;
+    const selectIcone = document.getElementById('editar-conta-select-icone');
+    if (selectIcone) selectIcone.value = banco.slug;
+
+    const labelBanco = document.getElementById('editar-conta-label-banco');
+    if (labelBanco) {
+      labelBanco.textContent = banco.nome;
+      labelBanco.style.color = banco.cor || '#009ee3';
+    }
+
+    const previewContainer = document.getElementById('editar-conta-preview-container');
+    if (previewContainer && banco.cor) previewContainer.style.borderColor = banco.cor;
+    const previewImg = document.getElementById('editar-conta-preview-img');
+    if (previewImg) previewImg.src = getIconeUrl(banco.slug);
+    const previewMini = document.getElementById('editar-conta-select-preview-mini');
+    if (previewMini) previewMini.src = getIconeUrl(banco.slug);
+
+    if (atualizarNome) {
+      const inputNome = document.getElementById('editar-conta-nome');
+      if (inputNome) inputNome.value = banco.nome;
+      if (banco.cor) mudarCorEditarConta(banco.cor);
+      if (banco.tipo) atualizarTipoEditarConta(banco.tipo);
+    }
+
+    // Destaque visual na grade
+    document.querySelectorAll('.btn-grid-icone-editar-conta').forEach(btn => {
+      if (btn.dataset.slug === banco.slug) {
+        btn.className = 'btn-grid-icone-editar-conta flex flex-col items-center justify-center p-1.5 rounded-xl border-2 border-blue-500 bg-blue-50/80 dark:bg-blue-900/30 ring-2 ring-blue-500/30 transition cursor-pointer text-center group';
+      } else {
+        btn.className = 'btn-grid-icone-editar-conta flex flex-col items-center justify-center p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 transition cursor-pointer text-center group';
+      }
+    });
+  }
+
+  function mudarCorEditarConta(cor) {
+    const elCor = document.getElementById('editar-conta-cor');
+    if (elCor) elCor.value = cor;
+    const elPicker = document.getElementById('editar-conta-cor-picker');
+    if (elPicker) elPicker.value = cor;
+    const previewContainer = document.getElementById('editar-conta-preview-container');
+    if (previewContainer) previewContainer.style.borderColor = cor;
+  }
+
+  function atualizarTipoEditarConta(tipo) {
+    const elTipo = document.getElementById('editar-conta-tipo');
+    if (elTipo) elTipo.value = tipo;
+    const selectTipo = document.getElementById('editar-conta-select-tipo');
+    if (selectTipo) selectTipo.value = tipo;
+  }
+
+  // --- Abertura e Fechamento dos Modais ---
+  function abrirModalNovaConta() {
+    try {
+      const modal = document.getElementById('modalNovaConta');
+      if (modal) modal.classList.remove('hidden');
+
+      const elNome = document.getElementById('nova-conta-nome');
+      if (elNome) elNome.value = '';
+      const elSaldo = document.getElementById('nova-conta-saldo');
+      if (elSaldo) elSaldo.value = '';
+      const elTipo = document.getElementById('nova-conta-tipo');
+      if (elTipo) elTipo.value = 'digital';
+      const elSelectTipo = document.getElementById('nova-conta-select-tipo');
+      if (elSelectTipo) elSelectTipo.value = 'digital';
+      const elNaoSomar = document.getElementById('nova-conta-check-nao-somar');
+      if (elNaoSomar) elNaoSomar.checked = false;
+
+      selecionarIconeNovaConta('mercadopago.svg', true);
+
+      setTimeout(() => {
+        if (elNome) elNome.focus();
+      }, 100);
+    } catch (e) {
+      console.error('Erro em abrirModalNovaConta:', e);
+      const modal = document.getElementById('modalNovaConta');
+      if (modal) modal.classList.remove('hidden');
+    }
+  }
+
+  function fecharModalNovaConta() {
+    const modal = document.getElementById('modalNovaConta');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function abrirModalEditarConta(idOrBtn, nomeParam, saldoParam, tipoParam, iconeParam, corParam, naoSomarParam) {
+    try {
+      let id = null, nome = '', saldo = 0, tipo = 'digital', icone = 'mercadopago.svg', cor = '#009ee3', naoSomar = false;
+
+      // 1. Tenta identificar por objeto, número ou elemento
+      let contaObj = null;
+      if (typeof idOrBtn === 'number' || (typeof idOrBtn === 'string' && !isNaN(parseInt(idOrBtn)))) {
+        id = parseInt(idOrBtn);
+        contaObj = (typeof CONTAS_CADASTRADAS !== 'undefined') ? CONTAS_CADASTRADAS.find(c => c.id === id) : null;
+      } else if (idOrBtn && typeof idOrBtn === 'object' && idOrBtn.id) {
+        id = idOrBtn.id;
+        contaObj = idOrBtn;
+      }
+
+      // 2. Tenta capturar dados de data-* do botão correspondente no DOM
+      const btnDom = (id !== null) ? document.querySelector(`.btn-editar-conta[data-id="${id}"]`) : (idOrBtn instanceof HTMLElement ? idOrBtn.closest('.btn-editar-conta') : null);
+
+      if (contaObj) {
+        id = contaObj.id;
+        nome = contaObj.nome || '';
+        saldo = contaObj.saldo_atual !== undefined ? contaObj.saldo_atual : (contaObj.saldo !== undefined ? contaObj.saldo : 0);
+        tipo = contaObj.tipo || 'digital';
+        icone = contaObj.icone || 'mercadopago.svg';
+        cor = contaObj.cor || '#009ee3';
+        naoSomar = (contaObj.incluir_saldo_consolidado === 0 || contaObj.nao_somar === true);
+      } else if (btnDom) {
+        id = parseInt(btnDom.dataset.id) || id;
+        nome = btnDom.dataset.nome || '';
+        saldo = parseFloat(btnDom.dataset.saldo) || 0;
+        tipo = btnDom.dataset.tipo || 'digital';
+        icone = btnDom.dataset.icone || 'mercadopago.svg';
+        cor = btnDom.dataset.cor || '#009ee3';
+        naoSomar = (btnDom.dataset.naoSomar === 'true');
+      }
+
+      // 3. Fallbacks dos parâmetros explícitos caso passados
+      if (nomeParam !== undefined && nomeParam !== '') nome = nomeParam;
+      if (saldoParam !== undefined && saldoParam !== '') saldo = saldoParam;
+      if (tipoParam !== undefined && tipoParam !== '') tipo = tipoParam;
+      if (iconeParam !== undefined && iconeParam !== '') icone = iconeParam;
+      if (corParam !== undefined && corParam !== '') cor = corParam;
+      if (naoSomarParam !== undefined) naoSomar = (naoSomarParam === true || naoSomarParam === 1 || String(naoSomarParam) === 'true');
+
+      icone = (icone || 'mercadopago.svg').split('/').pop();
+
+      // Preenche campos do formulário de edição
+      const elId = document.getElementById('editar-conta-id');
+      if (elId) elId.value = id || 0;
+      const elNome = document.getElementById('editar-conta-nome');
+      if (elNome) elNome.value = nome;
+      const elSaldo = document.getElementById('editar-conta-saldo');
+      if (elSaldo) elSaldo.value = parseFloat(saldo || 0).toFixed(2);
+      const elTipo = document.getElementById('editar-conta-tipo');
+      if (elTipo) elTipo.value = tipo;
+      const elSelectTipo = document.getElementById('editar-conta-select-tipo');
+      if (elSelectTipo) elSelectTipo.value = tipo;
+      const elNaoSomar = document.getElementById('editar-conta-check-nao-somar');
+      if (elNaoSomar) elNaoSomar.checked = Boolean(naoSomar);
+
+      mudarCorEditarConta(cor);
+      selecionarIconeEditarConta(icone, false);
+
+      const elSub = document.getElementById('editar-conta-subtitulo');
+      if (elSub) elSub.textContent = `Ajuste dados e saldo de ${nome}`;
+
+      // Exibe o modal centralizado
+      const modal = document.getElementById('modalEditarConta');
+      if (modal) modal.classList.remove('hidden');
+
+      setTimeout(() => {
+        if (elNome) elNome.focus();
+      }, 100);
+    } catch (e) {
+      console.error('Erro em abrirModalEditarConta:', e);
+      const modal = document.getElementById('modalEditarConta');
+      if (modal) modal.classList.remove('hidden');
+    }
+  }
+
+  function fecharModalEditarConta() {
+    const modal = document.getElementById('modalEditarConta');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function fecharModalConta() {
+    fecharModalNovaConta();
+    fecharModalEditarConta();
+  }
+
+  function fecharModaisContas() {
+    fecharModalNovaConta();
+    fecharModalEditarConta();
+    const mg = document.getElementById('modal-guardar');
+    if (mg) mg.classList.add('hidden');
+    const mr = document.getElementById('modal-resgatar');
+    if (mr) mr.classList.add('hidden');
+  }
+
+  // --- Submissão de Formulários ---
+  async function executarSalvarNovaConta(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btn-submit-nova-conta');
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    const nome = document.getElementById('nova-conta-nome').value.trim();
+    const saldo = document.getElementById('nova-conta-saldo').value;
+    const icone = document.getElementById('nova-conta-icone').value;
+    const cor = document.getElementById('nova-conta-cor').value;
+    const tipo = document.getElementById('nova-conta-tipo').value;
+    const nao_somar = document.getElementById('nova-conta-check-nao-somar').checked;
+
+    const payload = {
+      nome: nome,
+      saldo: parseFloat(saldo) || 0.0,
+      saldo_inicial: parseFloat(saldo) || 0.0,
+      icone: icone,
+      cor: cor,
+      tipo: tipo,
+      nao_somar: nao_somar
+    };
+
+    try {
+      const res = await fetch('/contas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success || data.sucesso) {
+        if (typeof showToast === 'function') {
+          showToast('Conta Cadastrada!', data.mensagem || 'Conta criada com sucesso.');
+        }
+        setTimeout(() => location.reload(), 500);
+      } else {
+        alert(data.erro || data.detail || 'Erro ao cadastrar conta.');
+        btn.disabled = false;
+        btn.textContent = 'Salvar Conta';
+      }
+    } catch (err) {
+      alert('Erro de conexão: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Salvar Conta';
+    }
+  }
+
+  async function executarSalvarEditarConta(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btn-submit-editar-conta');
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    const id = parseInt(document.getElementById('editar-conta-id').value) || 0;
+    const nome = document.getElementById('editar-conta-nome').value.trim();
+    const saldo = document.getElementById('editar-conta-saldo').value;
+    const icone = document.getElementById('editar-conta-icone').value;
+    const cor = document.getElementById('editar-conta-cor').value;
+    const tipo = document.getElementById('editar-conta-tipo').value;
+    const nao_somar = document.getElementById('editar-conta-check-nao-somar').checked;
+
+    const payload = {
+      conta_id: id,
+      id: id,
+      nome: nome,
+      saldo: parseFloat(saldo) || 0.0,
+      saldo_atual: parseFloat(saldo) || 0.0,
+      icone: icone,
+      cor: cor,
+      tipo: tipo,
+      nao_somar: nao_somar
+    };
+
+    try {
+      const res = await fetch(`/contas/editar/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success || data.sucesso) {
+        if (typeof showToast === 'function') {
+          showToast('Conta Atualizada!', data.mensagem || 'Dados salvos com sucesso.');
+        }
+        setTimeout(() => location.reload(), 500);
+      } else {
+        alert(data.erro || data.detail || 'Erro ao salvar alterações da conta.');
+        btn.disabled = false;
+        btn.textContent = 'Salvar Alterações';
+      }
+    } catch (err) {
+      alert('Erro de conexão: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Salvar Alterações';
+    }
+  }
+
+  async function executarRemoverConta() {
+    const id = parseInt(document.getElementById('editar-conta-id').value) || 0;
+    const nome = document.getElementById('editar-conta-nome').value;
+    if (!id || id <= 0) return;
+
+    if (!confirm(`Deseja realmente excluir/remover a conta "${nome}"? Esta ação não pode ser desfeita.`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/contas/${id}/excluir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: id, conta_id: id })
+      });
+      const data = await res.json();
+      if (data.success || data.sucesso) {
+        if (typeof showToast === 'function') {
+          showToast('Conta Removida', data.mensagem);
+        }
+        setTimeout(() => location.reload(), 500);
+      } else {
+        alert(data.erro || 'Erro ao remover conta.');
+      }
+    } catch (err) {
+      alert('Erro de conexão: ' + err.message);
+    }
+  }
+
+  // --- Modais de Cofrinhos (Guardar e Resgatar) ---
+  function abrirModalGuardar(id, nome) {
+    document.getElementById('guardar-cof-id').value = id;
+    document.getElementById('guardar-cof-nome').value = nome;
+    document.getElementById('guardar-valor').value = '';
+    document.getElementById('guardar-obs').value = '';
+    document.getElementById('modal-guardar').classList.remove('hidden');
+    document.getElementById('guardar-valor').focus();
+  }
+
+  function fecharModalGuardar() {
+    document.getElementById('modal-guardar').classList.add('hidden');
+  }
+
+  async function executarGuardar(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btn-submit-guardar');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+
+    const cofrinho_id = document.getElementById('guardar-cof-id').value;
+    const valor = document.getElementById('guardar-valor').value;
+    const descricao = document.getElementById('guardar-obs').value;
+
+    const fd = new FormData();
+    fd.append('cofrinho_id', cofrinho_id);
+    fd.append('valor', valor);
+    fd.append('descricao', descricao);
+
+    try {
+      const res = await fetch('/api/cofrinhos/guardar', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.sucesso) {
+        showToast('Valor Guardado!', data.mensagem);
+        setTimeout(() => location.reload(), 700);
+      } else {
+        showToast('Erro ao Guardar', data.erro || 'Falha ao guardar no cofrinho', true);
+        btn.disabled = false;
+        btn.textContent = 'Confirmar Aporte';
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      btn.disabled = false;
+      btn.textContent = 'Confirmar Aporte';
+    }
+  }
+
+  function abrirModalResgatar(id, nome, saldo) {
+    document.getElementById('resgatar-cof-id').value = id;
+    document.getElementById('resgatar-cof-nome').value = nome;
+    document.getElementById('resgatar-saldo-disp').textContent = `R$ ${parseFloat(saldo).toFixed(2).replace('.', ',')}`;
+    document.getElementById('resgatar-valor').value = '';
+    document.getElementById('resgatar-valor').max = saldo;
+    document.getElementById('resgatar-obs').value = '';
+    document.getElementById('modal-resgatar').classList.remove('hidden');
+    document.getElementById('resgatar-valor').focus();
+  }
+
+  function fecharModalResgatar() {
+    document.getElementById('modal-resgatar').classList.add('hidden');
+  }
+
+  async function executarResgatar(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btn-submit-resgatar');
+    btn.disabled = true;
+    btn.textContent = 'Resgatando...';
+
+    const cofrinho_id = document.getElementById('resgatar-cof-id').value;
+    const valor = document.getElementById('resgatar-valor').value;
+    const descricao = document.getElementById('resgatar-obs').value;
+
+    const fd = new FormData();
+    fd.append('cofrinho_id', cofrinho_id);
+    fd.append('valor', valor);
+    fd.append('descricao', descricao);
+
+    try {
+      const res = await fetch('/api/cofrinhos/resgatar', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.sucesso) {
+        showToast('Resgate Concluído!', data.mensagem);
+        setTimeout(() => location.reload(), 700);
+      } else {
+        showToast('Erro ao Resgatar', data.erro || 'Falha ao resgatar do cofrinho', true);
+        btn.disabled = false;
+        btn.textContent = 'Confirmar Resgate';
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+      btn.disabled = false;
+      btn.textContent = 'Confirmar Resgate';
+    }
+  }
+
+  // --- Inicialização e Bind Global ---
+  document.addEventListener('DOMContentLoaded', () => {
+    renderizarGradesBancos();
+  });
+  // Executa imediatamente para garantir inicialização mesmo após DOMContentLoaded
+  renderizarGradesBancos();
+
+  // Fechar modais ao teclar Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      fecharModaisContas();
+    }
+  });
+
+  // Exportação explícita para o escopo global window
+  window.abrirModalNovaConta = abrirModalNovaConta;
+  window.fecharModalNovaConta = fecharModalNovaConta;
+  window.abrirModalEditarConta = abrirModalEditarConta;
+  window.fecharModalEditarConta = fecharModalEditarConta;
+  window.fecharModalConta = fecharModalEditarConta;
+  window.fecharModaisContas = fecharModaisContas;
+  window.selecionarIconeNovaConta = selecionarIconeNovaConta;
+  window.selecionarIconeEditarConta = selecionarIconeEditarConta;
+  window.mudarCorNovaConta = mudarCorNovaConta;
+  window.mudarCorEditarConta = mudarCorEditarConta;
+  window.executarSalvarNovaConta = executarSalvarNovaConta;
+  window.executarSalvarEditarConta = executarSalvarEditarConta;
+  window.executarRemoverConta = executarRemoverConta;
+</script>
+{% endblock %}

@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oikos | Finanças & Operação</title>
+
+  <!-- PWA Meta Tags -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- Favicon & Ícone Oficial da Aplicação (PWA & Navegadores) -->
+  <link rel="icon" type="image/png" href="/static/app-icon.png">
+  <link rel="shortcut icon" type="image/png" href="/static/app-icon.png">
+  <link rel="apple-touch-icon" href="/static/app-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/app-icon.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/static/app-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/static/icon-512.png">
+
+  <!-- Aplicação imediata de tema e estado da barra lateral (Anti-FOUC) -->
+  <script>
+    (function() {
+      const theme = localStorage.getItem('oikos-theme') || 'dark';
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      const isSidebarCollapsed = localStorage.getItem('oikos-sidebar-collapsed') === 'true';
+      if (isSidebarCollapsed && window.innerWidth >= 768) {
+        document.documentElement.classList.add('sidebar-collapsed');
+      }
+    })();
+  </script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              dark: '#090d16',
+              card: '#0f172a',
+              cardHover: '#131e35',
+              border: '#1e293b',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#ef4444',
+              blue: '#3b82f6'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    /* MODO NOTURNO (PADRÃO) */
+    html.dark body {
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+
+    /* MODO CLARO (LIGHT MODE) */
+    html:not(.dark) body {
+      background-color: #f8fafc !important;
+      color: #0f172a !important;
+    }
+
+    /* ELIMINAÇÃO DE GRADIENTES ESCUROS NO MODO CLARO */
+    html:not(.dark) [class*="bg-gradient-to-"] {
+      background-image: none !important;
+      background-color: #ffffff !important;
+    }
+    /* Preservar gradientes de barras de progresso e mockup de cartão */
+    html:not(.dark) .rounded-full[class*="bg-gradient-to-"] {
+      background-image: linear-gradient(to right, var(--tw-gradient-stops)) !important;
+    }
+    html:not(.dark) .logo-gradient,
+    html:not(.dark) [id="brand-logo-icon"] {
+      background-image: linear-gradient(to bottom right, #10b981, #0f766e) !important;
+    }
+    html:not(.dark) .credit-card-mockup {
+      background-image: linear-gradient(to bottom right, #0f172a, #1e1b4b, #020617) !important;
+      border-color: #312e81 !important;
+      color: #ffffff !important;
+    }
+    html:not(.dark) .credit-card-mockup * {
+      color: #ffffff !important;
+    }
+    html:not(.dark) .credit-card-mockup .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+    html:not(.dark) .credit-card-mockup .text-slate-200 {
+      color: #e2e8f0 !important;
+    }
+
+    /* CARDS E CONTAINERS NO MODO CLARO */
+    html:not(.dark) header,
+    html:not(.dark) .bg-slate-900,
+    html:not(.dark) .bg-slate-900\/80,
+    html:not(.dark) .bg-slate-900\/90,
+    html:not(.dark) .bg-slate-900\/95,
+    html:not(.dark) .bg-slate-900\/40,
+    html:not(.dark) [class*="from-slate-900"],
+    html:not(.dark) [class*="from-amber-950"],
+    html:not(.dark) [class*="from-emerald-950"],
+    html:not(.dark) [class*="from-blue-950"],
+    html:not(.dark) [class*="from-pink-950"],
+    html:not(.dark) [class*="from-purple-950"],
+    html:not(.dark) [class*="from-sky-950"] {
+      background-color: #ffffff !important;
+      border-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05) !important;
+    }
+
+    /* SUB-CARDS E CAIXAS INTERNAS NO MODO CLARO */
+    html:not(.dark) .bg-slate-950,
+    html:not(.dark) .bg-slate-950\/40,
+    html:not(.dark) .bg-slate-950\/60,
+    html:not(.dark) .bg-slate-950\/70,
+    html:not(.dark) .bg-slate-950\/80 {
+      background-color: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+
+    html:not(.dark) .bg-slate-800,
+    html:not(.dark) .bg-slate-800\/30,
+    html:not(.dark) .bg-slate-800\/40,
+    html:not(.dark) .bg-slate-800\/60,
+    html:not(.dark) .bg-slate-800\/80 {
+      background-color: #f1f5f9 !important;
+      border-color: #e2e8f0 !important;
+    }
+
+    html:not(.dark) .border-slate-800,
+    html:not(.dark) .border-slate-800\/50,
+    html:not(.dark) .border-slate-800\/60,
+    html:not(.dark) .border-slate-800\/80,
+    html:not(.dark) .border-slate-700,
+    html:not(.dark) .border-slate-700\/60 {
+      border-color: #e2e8f0 !important;
+    }
+
+    html:not(.dark) .divide-slate-800\/60 > :not([hidden]) ~ :not([hidden]),
+    html:not(.dark) .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+    html:not(.dark) .divide-slate-700 > :not([hidden]) ~ :not([hidden]) {
+      border-color: #f1f5f9 !important;
+    }
+
+    /* TIPOGRAFIA E CONTRASTE NO MODO CLARO */
+    html:not(.dark) .text-white {
+      color: #0f172a !important;
+    }
+
+    html:not(.dark) .text-slate-100,
+    html:not(.dark) .text-slate-200,
+    html:not(.dark) .text-slate-300 {
+      color: #1e293b !important;
+    }
+
+    html:not(.dark) .text-slate-400,
+    html:not(.dark) .text-slate-500 {
+      color: #64748b !important;
+    }
+
+    /* Cores de destaque com contraste alto no tema claro */
+    html:not(.dark) .text-emerald-400 {
+      color: #047857 !important;
+    }
+    html:not(.dark) .text-amber-400 {
+      color: #b45309 !important;
+    }
+    html:not(.dark) .text-rose-400 {
+      color: #be123c !important;
+    }
+    html:not(.dark) .text-blue-400,
+    html:not(.dark) .text-sky-400 {
+      color: #1d4ed8 !important;
+    }
+
+    /* BOTÕES COM CORES SÓLIDAS NO MODO CLARO (PRESERVAM TEXTO BRANCO) */
+    html:not(.dark) button.bg-emerald-600,
+    html:not(.dark) button.bg-emerald-500,
+    html:not(.dark) button.bg-rose-600,
+    html:not(.dark) button.bg-rose-500,
+    html:not(.dark) button.bg-blue-600,
+    html:not(.dark) button.bg-sky-600,
+    html:not(.dark) a.bg-emerald-600,
+    html:not(.dark) a.bg-emerald-500,
+    html:not(.dark) button.bg-emerald-600 *,
+    html:not(.dark) button.bg-rose-600 *,
+    html:not(.dark) button.bg-sky-600 *,
+    html:not(.dark) button.bg-blue-600 * {
+      color: #ffffff !important;
+    }
+    html:not(.dark) button.bg-amber-500,
+    html:not(.dark) button.bg-amber-500 * {
+      color: #090d16 !important;
+    }
+
+    /* TABELAS NO MODO CLARO */
+    html:not(.dark) table {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+    }
+    html:not(.dark) thead,
+    html:not(.dark) thead tr {
+      background-color: #f8fafc !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+    }
+    html:not(.dark) th {
+      color: #475569 !important;
+      background-color: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    html:not(.dark) tbody {
+      background-color: #ffffff !important;
+    }
+    html:not(.dark) tbody tr {
+      background-color: #ffffff !important;
+      border-bottom: 1px solid #f1f5f9 !important;
+    }
+    html:not(.dark) tbody tr:hover {
+      background-color: #f8fafc !important;
+    }
+    html:not(.dark) td {
+      color: #1e293b !important;
+      border-color: #e2e8f0 !important;
+    }
+
+    /* BADGES E ETIQUETAS NO MODO CLARO */
+    html:not(.dark) .bg-emerald-500\/10,
+    html:not(.dark) .bg-emerald-500\/15,
+    html:not(.dark) .bg-emerald-500\/20 {
+      background-color: #ecfdf5 !important;
+      border-color: #a7f3d0 !important;
+      color: #047857 !important;
+    }
+    html:not(.dark) .bg-amber-500\/10,
+    html:not(.dark) .bg-amber-500\/15,
+    html:not(.dark) .bg-amber-500\/20 {
+      background-color: #fffbeb !important;
+      border-color: #fde68a !important;
+      color: #b45309 !important;
+    }
+    html:not(.dark) .bg-rose-500\/10,
+    html:not(.dark) .bg-rose-500\/15,
+    html:not(.dark) .bg-rose-500\/20 {
+      background-color: #fff1f2 !important;
+      border-color: #fecdd3 !important;
+      color: #be123c !important;
+    }
+    html:not(.dark) .bg-blue-500\/10,
+    html:not(.dark) .bg-blue-500\/15,
+    html:not(.dark) .bg-blue-500\/20,
+    html:not(.dark) .bg-sky-500\/10,
+    html:not(.dark) .bg-sky-500\/15,
+    html:not(.dark) .bg-sky-500\/20 {
+      background-color: #eff6ff !important;
+      border-color: #bfdbfe !important;
+      color: #1d4ed8 !important;
+    }
+
+    /* Formulários e Inputs no modo claro */
+    html:not(.dark) input,
+    html:not(.dark) select,
+    html:not(.dark) textarea {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    html:not(.dark) input:focus,
+    html:not(.dark) select:focus,
+    html:not(.dark) textarea:focus {
+      border-color: #10b981 !important;
+    }
+
+    /* Modais no modo claro e responsividade */
+    html:not(.dark) [id^="modal-"] > div {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25) !important;
+    }
+
+    /* Correção do Seletor de Hora e campos de formulário em modais mobile */
+    [id^="modal-"] > div {
+      min-width: min(100%, 340px);
+    }
+    input[type="time"] {
+      min-width: 130px;
+    }
+
+    /* Navbar fixa inferior mobile no modo claro */
+    html:not(.dark) nav.fixed.bottom-0 {
+      background-color: rgba(255, 255, 255, 0.95) !important;
+      border-color: #e2e8f0 !important;
+    }
+
+    /* Hover no modo claro */
+    html:not(.dark) .hover\:bg-slate-800\/30:hover,
+    html:not(.dark) .hover\:bg-slate-800\/60:hover,
+    html:not(.dark) .hover\:bg-slate-800:hover,
+    html:not(.dark) .hover\:bg-slate-700:hover {
+      background-color: #f8fafc !important;
+    }
+      /* --- SIDEBAR RESPONSIVA & RECOLHÍVEL (DESKTOP) --- */
+    @media (min-width: 768px) {
+      #app-sidebar {
+        width: 16rem;
+        transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      #main-wrapper {
+        padding-left: 16rem;
+        transition: padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      html.sidebar-collapsed #app-sidebar {
+        width: 5rem;
+      }
+      html.sidebar-collapsed #main-wrapper {
+        padding-left: 5rem;
+      }
+      html.sidebar-collapsed .sidebar-text {
+        display: none !important;
+      }
+      html.sidebar-collapsed .sidebar-expanded-only {
+        display: none !important;
+      }
+      html.sidebar-collapsed .sidebar-collapsed-only {
+        display: flex !important;
+      }
+      html:not(.sidebar-collapsed) .sidebar-collapsed-only {
+        display: none !important;
+      }
+      /* Tooltip flutuante ativo no modo recolhido para mouse hover e foco de teclado */
+      html.sidebar-collapsed .sidebar-nav-item:hover .sidebar-tooltip,
+      html.sidebar-collapsed .sidebar-nav-item:focus-within .sidebar-tooltip {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: translateX(0) !important;
+      }
+      html:not(.sidebar-collapsed) .sidebar-tooltip {
+        display: none !important;
+      }
+    }
+    .sidebar-tooltip {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(-6px);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    }
+    @media (max-width: 767px) {
+      #app-sidebar {
+        display: none !important;
+      }
+      #main-wrapper {
+        padding-left: 0 !important;
+      }
+    }
+  </style>
+  
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white pb-16 md:pb-0">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-4 right-4 z-50 transform -translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 border border-emerald-500/50 text-white shadow-2xl backdrop-blur-md">
+    <span class="text-xl">✅</span>
+    <div>
+      <p id="toast-title" class="font-bold text-sm text-emerald-400">Sucesso</p>
+      <p id="toast-msg" class="text-xs text-slate-300">Operação realizada com sucesso.</p>
+    </div>
+  </div>
+
+  <!-- PWA INSTALL PROMPT BANNER (Mobile Xiaomi 12) -->
+  <div id="pwa-install-banner" class="hidden bg-gradient-to-r from-emerald-950 to-slate-900 border-b border-emerald-500/30 px-4 py-2 text-xs flex items-center justify-between z-40">
+    <div class="flex items-center gap-2">
+      <img src="/static/icon-192.png" class="w-6 h-6 rounded-md" alt="App Icon">
+      <span>Instale o <strong>Oikos</strong> no seu celular</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-install-pwa" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg text-xs transition">
+        Instalar
+      </button>
+      <button onclick="document.getElementById('pwa-install-banner').remove()" class="text-slate-400 hover:text-white px-1">✕</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- [ SIDEBAR RECOLHÍVEL OFICIAL OIKOS (DESKTOP md: >= 768px) ]            -->
+  <!-- ===================================================================== -->
+  <aside id="app-sidebar" aria-label="Navegação Principal"
+         class="fixed top-0 bottom-0 left-0 z-40 bg-white/95 dark:bg-slate-900/95 border-r border-slate-200 dark:border-slate-800/80 backdrop-blur-md flex flex-col justify-between select-none shadow-sm">
+    
+    <!-- TOPO DA SIDEBAR: LOGO + TOGGLE RECOLHER -->
+    <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between min-h-[64px]">
+      
+      <!-- LOGO EXPANDIDO (Horizontal completo + Badge) -->
+      <a href="/" class="sidebar-expanded-only flex items-center gap-2 hover:opacity-95 transition truncate" title="Oikos • Início">
+        <img src="/static/logo-header.png" alt="Oikos" class="h-8 w-auto object-contain rounded-lg bg-white px-1.5 py-0.5 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          Pessoal
+        </span>
+      </a>
+
+      <!-- LOGO RECOLHIDO (Ícone limpo centralizado) -->
+      <a href="/" class="sidebar-collapsed-only mx-auto items-center justify-center hover:opacity-95 transition" title="Oikos • Início">
+        <img src="/static/app-icon.png" alt="Oikos" class="h-9 w-9 object-contain rounded-xl bg-white p-1 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+      </a>
+
+      <!-- BOTÃO MINIMIZAR / EXPANDIR (Visível no topo modo expandido) -->
+      <button type="button" onclick="toggleSidebar()" aria-label="Recolher ou expandir menu lateral"
+              class="sidebar-expanded-only p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Recolher menu lateral">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- NAVEGAÇÃO: LISTA DE ITENS -->
+    <nav class="flex-1 py-3 px-2 space-y-1 overflow-y-auto custom-scroll" aria-label="Links do Sistema">
+      
+      <!-- 1. VISÃO GERAL -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10 font-bold">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">🏠</span>
+          <span class="sidebar-text truncate">Visão Geral</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Visão Geral
+        </div>
+      </div>
+
+      <!-- 2. PLANEJAMENTO -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/planejamento" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">🎯</span>
+          <span class="sidebar-text truncate">Planejamento</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Planejamento
+        </div>
+      </div>
+
+      <!-- 3. LANÇAMENTOS -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/lancamentos" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">📋</span>
+          <span class="sidebar-text truncate">Lançamentos</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Lançamentos
+        </div>
+      </div>
+
+      <!-- 4. CONTAS & COFRINHOS -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/contas" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">🏦</span>
+          <span class="sidebar-text truncate">Contas & Cofrinhos</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Contas & Cofrinhos
+        </div>
+      </div>
+
+      <!-- 5. CARTÕES -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/cartoes" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">💳</span>
+          <span class="sidebar-text truncate">Cartões</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Cartões
+        </div>
+      </div>
+
+      <!-- 6. PAGA LEVE -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/pagaleve" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center shrink-0">
+            <img src="/imagem/unnamed.png" class="w-5 h-5 rounded-md object-contain" alt="Paga Leve">
+          </span>
+          <span class="sidebar-text truncate">Paga Leve</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Paga Leve
+        </div>
+      </div>
+
+      <!-- 7. OIKOS DRIVE -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/motorista" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">🚗</span>
+          <span class="sidebar-text truncate">Oikos Drive</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Oikos Drive
+        </div>
+      </div>
+
+      <!-- 8. MISSÕES & METAS -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/missoes" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">🎯</span>
+          <span class="sidebar-text truncate">Missões & Metas</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Missões & Metas
+        </div>
+      </div>
+
+          <!-- 9. MEU PATRIMÔNIO -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/patrimonio" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">💎</span>
+          <span class="sidebar-text truncate">Meu Patrimônio</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Meu Patrimônio
+        </div>
+      </div>
+
+      <!-- 10. MEUS BENS -->
+      <div class="sidebar-nav-item relative group">
+        <a href="/bens" class="touch-target flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="w-6 h-6 flex items-center justify-center text-lg shrink-0">📦</span>
+          <span class="sidebar-text truncate">Meus Bens</span>
+        </a>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Meus Bens
+        </div>
+      </div>
+
+    </nav>
+
+    <!-- RODAPÉ DA SIDEBAR: TEMA + TOGGLE DE EXPANSÃO -->
+    <div class="p-2.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-1">
+      
+      <!-- BOTÃO ALTERNAR TEMA -->
+      <div class="sidebar-nav-item relative group">
+        <button id="sidebar-theme-toggle" onclick="toggleTheme()" type="button"
+                class="w-full touch-target flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition cursor-pointer">
+          <span id="sidebar-theme-icon" class="w-6 h-6 flex items-center justify-center text-base shrink-0">🌙</span>
+          <span id="sidebar-theme-text" class="sidebar-text truncate">Modo Noturno</span>
+        </button>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Alternar Modo Noturno / Claro
+        </div>
+      </div>
+
+      <!-- BOTÃO RECOLHER / EXPANDIR SIDEBAR -->
+      <div class="sidebar-nav-item relative group">
+        <button id="sidebar-toggle-btn" onclick="toggleSidebar()" type="button"
+                class="w-full touch-target flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition cursor-pointer">
+          <span class="w-6 h-6 flex items-center justify-center text-sm shrink-0">
+            <svg id="sidebar-toggle-icon" class="w-4 h-4 transform transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path>
+            </svg>
+          </span>
+          <span id="sidebar-toggle-text" class="sidebar-text truncate">Recolher Menu</span>
+        </button>
+        <div class="sidebar-tooltip absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold shadow-xl border border-slate-700 whitespace-nowrap z-50 pointer-events-none">
+          Recolher / Expandir Menu
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- [ TOPBAR COMPACTA PARA MOBILE (< 768px) ]                              -->
+  <!-- ===================================================================== -->
+  <header class="md:hidden border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md sticky top-0 z-30 transition-colors">
+    <div class="px-3.5 py-2.5 flex items-center justify-between">
+      
+      <!-- LADO ESQUERDO: HAMBÚRGUER + LOGO MOBILE -->
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="toggleMobileDrawer(true)" aria-label="Abrir menu de navegação"
+                class="touch-target p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 shadow-sm transition flex items-center justify-center cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+
+        <a href="/" class="flex items-center gap-1.5" title="Oikos • Início">
+          <img src="/static/app-icon.png" alt="Oikos" class="h-7 w-7 object-contain rounded-lg bg-white p-0.5 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+          <span class="font-black text-slate-900 dark:text-white text-base tracking-tight">Oikos</span>
+          <span class="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+            Pessoal
+          </span>
+        </a>
+      </div>
+
+      <!-- LADO DIREITO: TEMA & ATUALIZAR -->
+      <div class="flex items-center gap-1.5">
+        <button id="mobile-theme-toggle" onclick="toggleTheme()" type="button" title="Alternar Modo Claro / Noturno"
+                class="touch-target p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 shadow-sm transition flex items-center justify-center cursor-pointer">
+          <span id="mobile-theme-icon" class="text-sm">🌙</span>
+        </button>
+        <button onclick="location.reload()" title="Atualizar dados"
+                class="touch-target p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 shadow-sm transition flex items-center justify-center cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- [ MOBILE DRAWER (MENU LATERAL DESLIZANTE PARA CELULAR) ]               -->
+  <!-- ===================================================================== -->
+  <div id="mobile-drawer" class="fixed inset-0 z-50 hidden transition-opacity duration-300">
+    <!-- Backdrop escuro -->
+    <div id="mobile-drawer-backdrop" onclick="toggleMobileDrawer(false)" class="absolute inset-0 bg-black/70 backdrop-blur-sm opacity-0 transition-opacity duration-300"></div>
+
+    <!-- Painel deslizante lateral -->
+    <div id="mobile-drawer-panel" class="absolute top-0 bottom-0 left-0 w-72 max-w-[85vw] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col justify-between transform -translate-x-full transition-transform duration-300 ease-in-out z-10">
+      
+      <!-- Topo do Drawer -->
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <img src="/static/app-icon.png" alt="Oikos" class="h-8 w-8 object-contain rounded-xl bg-white p-1 shadow-sm border border-slate-200/60 dark:border-slate-700/60">
+          <div>
+            <span class="font-black text-slate-900 dark:text-white text-base tracking-tight leading-none block">Oikos</span>
+            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">Edição Pessoal</span>
+          </div>
+        </div>
+        <button type="button" onclick="toggleMobileDrawer(false)" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Navegação Completa no Mobile -->
+      <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto custom-scroll">
+        <a href="/" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/30">
+          <span class="text-xl">🏠</span>
+          <span>Visão Geral</span>
+        </a>
+        <a href="/planejamento" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">🎯</span>
+          <span>Planejamento</span>
+        </a>
+        <a href="/lancamentos" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">📋</span>
+          <span>Lançamentos</span>
+        </a>
+        <a href="/contas" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">🏦</span>
+          <span>Contas & Cofrinhos</span>
+        </a>
+        <a href="/cartoes" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">💳</span>
+          <span>Cartões</span>
+        </a>
+        <a href="/pagaleve" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <img src="/imagem/unnamed.png" class="w-6 h-6 rounded-md object-contain" alt="Paga Leve">
+          <span>Paga Leve</span>
+        </a>
+        <a href="/motorista" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">🚗</span>
+          <span>Oikos Drive</span>
+        </a>
+        <a href="/missoes" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">🎯</span>
+          <span>Missões & Metas</span>
+        </a>
+              <a href="/patrimonio" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">💎</span>
+          <span>Meu Patrimônio</span>
+        </a>
+        <a href="/bens" onclick="toggleMobileDrawer(false)" class="touch-target flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60">
+          <span class="text-xl">📦</span>
+          <span>Meus Bens</span>
+        </a>
+      </nav>
+
+      <!-- Rodapé do Drawer -->
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <button type="button" onclick="toggleTheme()" class="w-full touch-target flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <span class="flex items-center gap-2">
+            <span id="drawer-theme-icon">🌙</span>
+            <span id="drawer-theme-text">Modo Noturno</span>
+          </span>
+          <span class="text-[10px] text-slate-400 uppercase font-bold">Alternar</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- [ CONTAINER PRINCIPAL COM OFFSET DINÂMICO PARA SIDEBAR ]               -->
+  <!-- ===================================================================== -->
+  <div id="main-wrapper" class="min-h-screen flex flex-col justify-between w-full">
+    
+    <!-- CONTEÚDO PRINCIPAL INJETADO -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 md:py-6">
+      
+<div class="space-y-4">
+
+  <!-- ===================================================================== -->
+  <!-- [ NÍVEL 1: RESUMO FINANCEIRO (3 CARDS DE RESUMO) ]                    -->
+  <!-- ===================================================================== -->
+  <section class="w-full">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 w-full">
+      
+      <!-- CARD 1: RECEITA MENSAL -->
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition w-full">
+        <div class="flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold mb-1.5">
+          <span>📈 Receita Mensal Realizada</span>
+          <span class="text-emerald-600 dark:text-emerald-400 font-bold">Novembro</span>
+        </div>
+        <div id="receita-mensal-display" class="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+          R$ 0,00
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>Recebido: <strong class="text-slate-800 dark:text-slate-200 font-bold">R$ 0,00</strong></span>
+          <span>Produção 99: <strong class="text-emerald-600 dark:text-emerald-400 font-bold">R$ 0,00</strong></span>
+        </div>
+      </div>
+
+      <!-- CARD 2: DESPESA MENSAL -->
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition w-full">
+        <div class="flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold mb-1.5">
+          <span>📉 Despesa Mensal</span>
+          <span class="text-rose-500 dark:text-rose-400 font-bold">Novembro</span>
+        </div>
+        <div id="despesa-mensal-display" class="text-2xl sm:text-3xl font-black text-rose-500 dark:text-rose-400 tracking-tight">
+          R$ 2.338,21
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>Pagas: <strong id="despesas-pagas-display" class="text-slate-800 dark:text-slate-200 font-bold">R$ 80,00</strong></span>
+          <span>A Pagar: <strong id="despesas-pendentes-display" class="text-rose-500 dark:text-rose-400 font-bold">R$ 2.258,21</strong></span>
+        </div>
+      </div>
+
+      <!-- CARD 3: CAIXA DISPONÍVEL CONSOLIDADO -->
+      <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-emerald-500/30 rounded-2xl p-4 sm:p-5 shadow-sm relative overflow-hidden w-full">
+        <div class="absolute -right-4 -bottom-4 w-20 h-20 bg-emerald-500/5 rounded-full pointer-events-none"></div>
+        <div class="flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold mb-1.5">
+          <span>💵 Caixa Disponível</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">Real</span>
+        </div>
+        <div id="saldo-caixa-display" class="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+          R$ 189,47
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- [ NÍVEL 2: RESUMO COMPACTO: META DO DIA (FOCO DE HOJE) ]              -->
+  <!-- ===================================================================== -->
+  <section class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm w-full">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+      
+      <!-- Bloco de Informações e Métricas em Linha -->
+      <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+        <div class="flex items-center gap-2 pr-3 border-r border-slate-200 dark:border-slate-800">
+          <span class="text-xl">🎯</span>
+          <div>
+            <h2 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider leading-tight">Foco de Hoje</h2>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">4,0h planejadas • @ R$ 35/h</p>
+          </div>
+        </div>
+
+        <!-- 1. Meta Alvo -->
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase font-bold text-slate-400">Meta Alvo</span>
+          <span class="text-sm sm:text-base font-black text-slate-900 dark:text-white">R$ 140,00</span>
+        </div>
+
+        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+        <!-- 2. Faturado -->
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase font-bold text-slate-400">Faturado</span>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-sm sm:text-base font-black text-slate-400">
+              R$ 0,00
+            </span>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">(0 turnos • 0,0h)</span>
+          </div>
+        </div>
+
+        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+
+        <!-- 3. Restante -->
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase font-bold text-slate-400">Restante</span>
+          <span class="text-sm sm:text-base font-black text-amber-600 dark:text-amber-400">
+            R$ 140,00
+          </span>
+        </div>
+
+        <!-- 4. Cobertura / Barra Compacta -->
+        <div class="w-24 sm:w-28 hidden lg:block ml-1">
+          <div class="flex justify-between text-[10px] text-slate-400 mb-1 font-bold">
+            <span>Cobertura</span>
+            <span class="text-emerald-500 font-black">0%</span>
+          </div>
+          <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width: 0.0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botão / Link para Abrir o Oikos Drive -->
+      <div class="flex items-center gap-2 self-start md:self-center shrink-0">
+        <a href="/motorista" 
+           title="Abrir Oikos Drive para gerenciar turnos e meta completa"
+           class="touch-target inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-xs shadow-sm transition">
+          <span>🚕</span>
+          <span>Abrir Oikos Drive</span>
+          <span class="text-blue-200">→</span>
+        </a>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- [ NÍVEL 3: DUAS COLUNAS PRINCIPAIS ]                                  -->
+  <!-- ===================================================================== -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- COLUNA ESQUERDA: CONTAS A PAGAR (7 colunas no desktop) -->
+    <section class="lg:col-span-7 space-y-4">
+
+      <!-- CARD DE CONTAS A PAGAR -->
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        
+        <!-- Cabeçalho do Bloco com Contadores -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🚨</span>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Contas a Pagar Imediatas</h2>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs font-semibold">
+            <span id="badge-atrasadas-topo" class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-500 dark:text-rose-400 border border-rose-500/30 ">
+              <span id="num-atrasadas-topo">18</span> atrasada(s)
+            </span>
+            <span id="badge-hoje-topo" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 hidden">
+              <span id="num-hoje-topo">0</span> hoje
+            </span>
+          </div>
+        </div>
+
+        <!-- 1. VENCE HOJE (DESTAQUE MÁXIMO) -->
+        <div class="mt-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span> <span>Vence Hoje (<span id="count-vence-hoje">0</span>)</span>
+            </span>
+            <span id="total-vence-hoje" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Total: R$ 0,00</span>
+          </div>
+
+          <div id="lista-vence-hoje" class="space-y-2 hidden">
+            
+          </div>
+          <div id="empty-vence-hoje" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 ">
+            <span>🎉</span> Nenhuma conta vencendo hoje!
+          </div>
+        </div>
+
+        <!-- 2. ATRASADAS (ALERTA VERMELHO) -->
+        <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs sm:text-sm font-bold text-rose-500 dark:text-rose-400 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> <span>Pendências Atrasadas (<span id="count-atrasadas">18</span>)</span>
+            </span>
+            <span id="total-atrasadas" class="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">Total: R$ 3.330,51</span>
+          </div>
+
+          <div id="lista-atrasadas" class="space-y-2 max-h-80 overflow-y-auto custom-scroll pr-1 ">
+            
+            <div id="conta-row-2541" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Copasa - Água e Esgoto</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">01/08 • <span class="text-rose-500 dark:text-rose-400 font-semibold">93d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 72,46</span>
+                <button type="button" onclick="confirmarBaixa(2541, 'Copasa - Água e Esgoto', 'R$ 72,46', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2541, 'Copasa - Água e Esgoto', 'R$ 72,46', '01/08')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2562" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Pós-graduação Fernanda</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">10/08 • <span class="text-rose-500 dark:text-rose-400 font-semibold">84d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 99,90</span>
+                <button type="button" onclick="confirmarBaixa(2562, 'Pós-graduação Fernanda', 'R$ 99,90', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2562, 'Pós-graduação Fernanda', 'R$ 99,90', '10/08')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2578" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Copasa - Água e Esgoto</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">01/09 • <span class="text-rose-500 dark:text-rose-400 font-semibold">62d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 72,46</span>
+                <button type="button" onclick="confirmarBaixa(2578, 'Copasa - Água e Esgoto', 'R$ 72,46', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2578, 'Copasa - Água e Esgoto', 'R$ 72,46', '01/09')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2595" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">⚡</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">CEMIG SIM - Energia</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">09/09 • <span class="text-rose-500 dark:text-rose-400 font-semibold">54d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 132,92</span>
+                <button type="button" onclick="confirmarBaixa(2595, 'CEMIG SIM - Energia', 'R$ 132,92', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2595, 'CEMIG SIM - Energia', 'R$ 132,92', '09/09')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2597" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Pós-graduação Fernanda</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">10/09 • <span class="text-rose-500 dark:text-rose-400 font-semibold">53d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 99,90</span>
+                <button type="button" onclick="confirmarBaixa(2597, 'Pós-graduação Fernanda', 'R$ 99,90', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2597, 'Pós-graduação Fernanda', 'R$ 99,90', '10/09')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-15" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">⚡</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">CEMIG SIM - Energia</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">09/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">24d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 132,92</span>
+                <button type="button" onclick="confirmarBaixa(15, 'CEMIG SIM - Energia', 'R$ 132,92', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(15, 'CEMIG SIM - Energia', 'R$ 132,92', '09/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-16" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Fatura Claro Controle Fernanda</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">10/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">23d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 34,36</span>
+                <button type="button" onclick="confirmarBaixa(16, 'Fatura Claro Controle Fernanda', 'R$ 34,36', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(16, 'Fatura Claro Controle Fernanda', 'R$ 34,36', '10/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-17" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Pós-graduação Fernanda</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">10/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">23d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 99,90</span>
+                <button type="button" onclick="confirmarBaixa(17, 'Pós-graduação Fernanda', 'R$ 99,90', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(17, 'Pós-graduação Fernanda', 'R$ 99,90', '10/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-20" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">💊</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Boleto coparticipação Saúde Unimed setembro</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">12/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">21d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 47,81</span>
+                <button type="button" onclick="confirmarBaixa(20, 'Boleto coparticipação Saúde Unimed setembro', 'R$ 47,81', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(20, 'Boleto coparticipação Saúde Unimed setembro', 'R$ 47,81', '12/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-21" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">WellHub Júnior</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">13/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">20d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 119,99</span>
+                <button type="button" onclick="confirmarBaixa(21, 'WellHub Júnior', 'R$ 119,99', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(21, 'WellHub Júnior', 'R$ 119,99', '13/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-24" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">WellHub Fernanda</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">18/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">15d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 137,50</span>
+                <button type="button" onclick="confirmarBaixa(24, 'WellHub Fernanda', 'R$ 137,50', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(24, 'WellHub Fernanda', 'R$ 137,50', '18/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2624" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">💊</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Raia Drogasil 1 (4/4)</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">21/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">12d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 102,63</span>
+                <button type="button" onclick="confirmarBaixa(2624, 'Raia Drogasil 1 (4/4)', 'R$ 102,63', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2624, 'Raia Drogasil 1 (4/4)', 'R$ 102,63', '21/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-27" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">📁</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Acordo BV 4/24</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">22/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">11d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 1.428,82</span>
+                <button type="button" onclick="confirmarBaixa(27, 'Acordo BV 4/24', 'R$ 1.428,82', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(27, 'Acordo BV 4/24', 'R$ 1.428,82', '22/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-28" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">GM VISAGE - Corte Cabelo</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">22/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">11d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 50,00</span>
+                <button type="button" onclick="confirmarBaixa(28, 'GM VISAGE - Corte Cabelo', 'R$ 50,00', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(28, 'GM VISAGE - Corte Cabelo', 'R$ 50,00', '22/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-29" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Internet Banda Larga</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">25/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">8d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 127,70</span>
+                <button type="button" onclick="confirmarBaixa(29, 'Internet Banda Larga', 'R$ 127,70', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(29, 'Internet Banda Larga', 'R$ 127,70', '25/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-32" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">🏷️</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Cemig</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">27/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">6d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 93,95</span>
+                <button type="button" onclick="confirmarBaixa(32, 'Cemig', 'R$ 93,95', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(32, 'Cemig', 'R$ 93,95', '27/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-2625" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">💊</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Raia Drogasil 2 (4/4)</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">28/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">5d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 46,18</span>
+                <button type="button" onclick="confirmarBaixa(2625, 'Raia Drogasil 2 (4/4)', 'R$ 46,18', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(2625, 'Raia Drogasil 2 (4/4)', 'R$ 46,18', '28/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+            <div id="conta-row-33" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-rose-500/20 hover:border-rose-500/40 transition group">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
+                <span class="text-base">⛽</span>
+                <div class="truncate">
+                  <p class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 truncate">Parcelamento IPVA 2025 e 2026</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">29/10 • <span class="text-rose-500 dark:text-rose-400 font-semibold">4d atraso</span></p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="font-bold text-xs sm:text-sm text-rose-500 dark:text-rose-400">R$ 431,11</span>
+                <button type="button" onclick="confirmarBaixa(33, 'Parcelamento IPVA 2025 e 2026', 'R$ 431,11', 'Mercado Pago', 1, true)" class="touch-target h-10 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <span>👍</span> <span>Pagar</span>
+                </button>
+                <button type="button" onclick="abrirModalExcluirConta(33, 'Parcelamento IPVA 2025 e 2026', 'R$ 431,11', '29/10')" title="Excluir ou cancelar recorrência" class="touch-target h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-700/60 hover:border-rose-300 dark:hover:border-rose-500/40 flex items-center justify-center transition cursor-pointer">
+                  <span class="text-sm">🗑️</span>
+                </button>
+              </div>
+            </div>
+            
+          </div>
+          <div id="empty-atrasadas" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 hidden">
+            <span>🎉</span> Tudo em dia! Nenhuma pendência atrasada.
+          </div>
+        </div>
+
+        <!-- RESUMO PRÓXIMOS 7 DIAS (COMPACTO) -->
+        <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>🗓️ Próximos 7 dias: <strong id="qtd-prox7-display">6 contas</strong></span>
+          <span id="tot-prox7-display" class="font-semibold text-slate-700 dark:text-slate-300">R$ 2.021,32</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- COLUNA DIREITA: MINHAS CONTAS, CARTÕES & MISSÃO (5 colunas no desktop) -->
+    <section class="lg:col-span-5 space-y-4">
+
+      <!-- CARD MINHAS CONTAS -->
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🏦</span>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Minhas Contas</h2>
+          </div>
+          <a href="/contas" class="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 font-bold">Ver todas ➔</a>
+        </div>
+
+        <div class="space-y-2 mt-3">
+          
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/40 hover:border-slate-300 dark:hover:border-slate-600 transition">
+            <div class="flex items-center gap-2.5">
+              <!-- Círculo com Logo Oficial SVG -->
+              <div class="w-9 h-9 rounded-full flex items-center justify-center p-1 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70 shrink-0 shadow-sm overflow-hidden">
+                
+                <img src="https://cdn.jsdelivr.net/gh/matheusmcuba/icones-bancos-brasileiros@main/SVG/mercadopago.svg" 
+                     onerror="this.onerror=null; this.src='/static/icons/banks/mercadopago.svg';" 
+                     alt="Mercado Pago" 
+                     class="w-full h-full object-contain rounded-full">
+                
+              </div>
+              <div>
+                <p class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Mercado Pago</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Conta Principal</p>
+              </div>
+            </div>
+            <span id="conta-saldo-1" data-conta-nome="Mercado Pago" class="font-black text-sm text-slate-900 dark:text-white transition-all duration-300">R$ 124,60</span>
+          </div>
+          
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/40 hover:border-slate-300 dark:hover:border-slate-600 transition">
+            <div class="flex items-center gap-2.5">
+              <!-- Círculo com Logo Oficial SVG -->
+              <div class="w-9 h-9 rounded-full flex items-center justify-center p-1 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70 shrink-0 shadow-sm overflow-hidden">
+                
+                <img src="https://cdn.jsdelivr.net/gh/matheusmcuba/icones-bancos-brasileiros@main/SVG/carteira.svg" 
+                     onerror="this.onerror=null; this.src='/static/icons/banks/carteira.svg';" 
+                     alt="Dinheiro / Carteira" 
+                     class="w-full h-full object-contain rounded-full">
+                
+              </div>
+              <div>
+                <p class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Dinheiro / Carteira</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Caixa Físico</p>
+              </div>
+            </div>
+            <span id="conta-saldo-2" data-conta-nome="Dinheiro / Carteira" class="font-black text-sm text-slate-900 dark:text-white transition-all duration-300">R$ 64,87</span>
+          </div>
+          
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/40 hover:border-slate-300 dark:hover:border-slate-600 transition">
+            <div class="flex items-center gap-2.5">
+              <!-- Círculo com Logo Oficial SVG -->
+              <div class="w-9 h-9 rounded-full flex items-center justify-center p-1 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/70 shrink-0 shadow-sm overflow-hidden">
+                
+                <img src="https://cdn.jsdelivr.net/gh/matheusmcuba/icones-bancos-brasileiros@main/SVG/99pay.svg" 
+                     onerror="this.onerror=null; this.src='/static/icons/banks/99pay.svg';" 
+                     alt="99Pay" 
+                     class="w-full h-full object-contain rounded-full">
+                
+              </div>
+              <div>
+                <p class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">99Pay</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Ganhos Operação 99</p>
+              </div>
+            </div>
+            <span id="conta-saldo-1779" data-conta-nome="99Pay" class="font-black text-sm text-slate-900 dark:text-white transition-all duration-300">R$ 0,00</span>
+          </div>
+          
+        </div>
+      </div>
+
+      <!-- CARD CARTÕES DE CRÉDITO -->
+      
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-base">💳</span>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Cartão de Crédito</h2>
+          </div>
+          <a href="/cartoes" class="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold">Detalhes ➔</a>
+        </div>
+
+        <div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/40">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Cartão Inter Aparecida (Mastercard)</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Venc: <strong>dia 7</strong></span>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-xs">
+            <span class="text-slate-500 dark:text-slate-400">Limite Disponível:</span>
+            <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm">R$ 564,88</span>
+          </div>
+        </div>
+      </div>
+      
+
+      <!-- CARD MISSÃO ATIVA DA SEMANA -->
+      
+
+      <!-- CARD RESUMO COMPACTO DE PATRIMÔNIO -->
+      
+      
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-base">💎</span>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Patrimônio Líquido</h2>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <a href="/bens" class="text-slate-500 hover:text-emerald-500 dark:text-slate-400 transition" title="Ver Meus Bens">📦 Bens (0)</a>
+            <span class="text-slate-300 dark:text-slate-700">|</span>
+            <a href="/patrimonio" class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 font-bold transition">Balanço ➔</a>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Total Consolidado (Ativos - Passivos)</span>
+            <span class="text-xl font-black text-rose-600 dark:text-rose-400
+
+      <!-- CARD RESUMO COMPACTO DE DESPESAS ANUAIS E EVENTUAIS -->
+      
+      
+      <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-base">📅</span>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Despesas Anuais & Eventuais</h2>
+          </div>
+          <a href="/planejamento#calendario-anual" class="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-bold transition">Calendário ➔</a>
+        </div>
+
+        <div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Total Previsto (12 Meses)</span>
+            <span class="text-lg font-black text-slate-900 dark:text-white">R$ 0,00</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+            <div>
+              <span class="text-slate-400 block truncate">Reservado:</span>
+              <strong class="text-emerald-600 dark:text-emerald-400 font-semibold">R$ 0,00 (0.0%)</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block truncate">Falta Reservar:</span>
+              <strong class="text-amber-600 dark:text-amber-400 font-semibold">R$ 0,00</strong>
+            </div>
+          </div>
+
+          
+        </div>
+      </div>
+      
+">
+              -R$ 2.659,18
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-[11px]">
+            <div>
+              <span class="text-slate-400 block truncate">📦 Bens:</span>
+              <strong class="text-slate-800 dark:text-slate-200 font-semibold">R$ 0,00</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block truncate">🏦 Caixa:</span>
+              <strong class="text-emerald-600 dark:text-emerald-400 font-semibold">R$ 189,47</strong>
+            </div>
+            <div>
+              <span class="text-slate-400 block truncate" title="Parcelas nominais conhecidas de cartões e compras">💳 Obrigações:</span>
+              <strong class="text-rose-600 dark:text-rose-400 font-semibold">-R$ 2.848,65</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+
+    </section>
+
+  </div>
+
+</div>
+
+<!-- MODAL DE CONFIRMAÇÃO DE BAIXA -->
+<div id="modal-baixa" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
+    <div class="text-center">
+      <span class="text-4xl">💳</span>
+      <h3 class="font-bold text-base text-slate-900 dark:text-white mt-2">Confirmar Baixa</h3>
+      <p id="modal-desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Deseja registrar o pagamento desta conta?</p>
+    </div>
+
+    <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60 text-center">
+      <span class="text-xs text-slate-500 dark:text-slate-400">Valor a liquidar</span>
+      <p id="modal-valor" class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">R$ 0,00</p>
+    </div>
+
+    <!-- Seleção/Confirmação da Conta Financeira de Débito -->
+    <div class="space-y-1.5 text-left">
+      <label for="modal-baixa-conta" class="block text-xs font-bold text-slate-600 dark:text-slate-300">
+        Debitar de qual conta financeira?
+      </label>
+      <p id="modal-baixa-aviso-conta" class="hidden text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+        ⚠️ Conta não vinculada previamente. Confirme de onde o dinheiro saiu:
+      </p>
+      <select id="modal-baixa-conta" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        
+        <option value="1" data-nome="Mercado Pago">Mercado Pago (R$ 124,60)</option>
+        
+        <option value="2" data-nome="Dinheiro / Carteira">Dinheiro / Carteira (R$ 64,87)</option>
+        
+        <option value="1779" data-nome="99Pay">99Pay (R$ 0,00)</option>
+        
+      </select>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 pt-2">
+      <button type="button" onclick="fecharModalBaixa()" class="touch-target px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition cursor-pointer">
+        Cancelar
+      </button>
+      <button type="button" id="modal-btn-confirmar" class="touch-target px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+        Confirmar Baixa
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: EXCLUSÃO / CANCELAMENTO DE CONTA A PAGAR (PADRÃO DESPESA FIXA)      -->
+<!-- ========================================================================= -->
+<div id="modal-excluir-conta" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">⚙️</span>
+        <h3 class="font-bold text-slate-900 dark:text-white text-base">Gerenciar Conta / Despesa Fixa</h3>
+      </div>
+      <button type="button" onclick="fecharModalExcluirConta()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1">✕</button>
+    </div>
+
+    <!-- Informações da conta selecionada -->
+    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 flex items-center justify-between">
+      <div class="min-w-0 pr-2">
+        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Conta / Lançamento</p>
+        <p id="modal-excluir-desc" class="font-bold text-sm text-slate-900 dark:text-white truncate mt-0.5">Assinatura</p>
+        <p id="modal-excluir-detalhes" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Vencimento: --</p>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Valor</p>
+        <p id="modal-excluir-valor" class="text-lg font-black text-rose-500 dark:text-rose-400 mt-0.5">R$ 0,00</p>
+      </div>
+    </div>
+
+    <p class="text-xs text-slate-600 dark:text-slate-300">
+      Como você deseja tratar esta conta ou despesa recorrente?
+    </p>
+
+    <!-- Opções de Ação no Padrão de Gestão de Despesa Fixa -->
+    <div class="space-y-2.5">
+      <!-- Opção 1: Excluir apenas este lançamento -->
+      <button type="button" id="btn-excluir-pontual" onclick="executarExclusaoConta('pontual')" class="w-full text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-500 bg-white dark:bg-slate-800/40 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition group cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 flex items-center gap-1.5">
+            <span>🗑️</span> <span>1) Excluir apenas este lançamento</span>
+          </span>
+          <span class="text-xs text-amber-500 font-semibold">Mês Atual ➔</span>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-5">
+          Remove apenas a ocorrência deste mês. A regra recorrente continua ativa para os próximos meses.
+        </p>
+      </button>
+
+      <!-- Opção 2: Excluir este e os próximos -->
+      <button type="button" id="btn-excluir-recorrente" onclick="executarExclusaoConta('recorrente')" class="w-full text-left p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/40 hover:border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100/60 dark:hover:bg-rose-900/30 transition group cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-xs sm:text-sm text-rose-700 dark:text-rose-400 group-hover:text-rose-600 flex items-center gap-1.5">
+            <span>⛔</span> <span>2) Excluir este e os próximos</span>
+          </span>
+          <span class="text-xs text-rose-500 font-semibold">Encerrar Regra ➔</span>
+        </div>
+        <p class="text-[11px] text-rose-600/80 dark:text-rose-300/80 mt-1 pl-5">
+          Remove esta ocorrência e encerra a recorrência no banco de dados para não ser cobrada nos próximos meses.
+        </p>
+      </button>
+    </div>
+
+    <!-- Botão Cancelar -->
+    <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+      <button type="button" onclick="fecharModalExcluirConta()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs transition cursor-pointer">
+        Cancelar
+      </button>
+    </div>
+  </div>
+</div>
+
+    </main>
+
+  </div>
+
+  <!-- BARRA DE NAVEGAÇÃO FIXA INFERIOR PARA MOBILE (< 768px) -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 backdrop-blur-lg px-2 py-2 grid grid-cols-4 items-center justify-around shadow-lg">
+    <a href="/" class="flex flex-col items-center justify-center py-1 rounded-xl touch-target transition active:scale-95 text-emerald-600 dark:text-emerald-400 font-extrabold">
+      <span class="text-xl">🎯</span>
+      <span class="text-[10px] mt-1 leading-none">Visão Geral</span>
+    </a>
+    <a href="/lancamentos" class="flex flex-col items-center justify-center py-1 rounded-xl touch-target transition active:scale-95 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
+      <span class="text-xl">📋</span>
+      <span class="text-[10px] mt-1 leading-none">Lançamentos</span>
+    </a>
+    <a href="/contas" class="flex flex-col items-center justify-center py-1 rounded-xl touch-target transition active:scale-95 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
+      <span class="text-xl">🏦</span>
+      <span class="text-[10px] mt-1 leading-none">Contas</span>
+    </a>
+    <a href="/motorista" class="flex flex-col items-center justify-center py-1 rounded-xl touch-target transition active:scale-95 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">
+      <span class="text-xl">🚗</span>
+      <span class="text-[10px] mt-1 leading-none">Oikos Drive</span>
+    </a>
+  </nav>
+
+  <!-- BOTÃO FLUTUANTE E MODAL DO CHAT INTELIGENTE (OIKOS IA) -->
+  <div id="oikos-chat-container" class="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50">
+    <!-- Botão de Abertura / Toggle -->
+    <button id="oikos-chat-toggle-btn" onclick="toggleOikosChat()" aria-label="Abrir Assistente Oikos"
+      class="group relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 cursor-pointer">
+      <span class="text-xl sm:text-2xl group-hover:rotate-12 transition-transform duration-300">✨</span>
+      <!-- Indicador Pulsante Online -->
+      <span class="absolute top-0 right-0 flex h-3.5 w-3.5">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-300 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-300 border-2 border-white dark:border-slate-900"></span>
+      </span>
+    </button>
+
+    <!-- Janela Modal / Mensageiro Compacto -->
+    <div id="oikos-chat-window" class="hidden absolute bottom-16 sm:bottom-16 right-0 w-[calc(100vw-2rem)] sm:w-96 max-w-[400px] h-[500px] max-h-[80vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl overflow-hidden transition-all duration-300">
+      <!-- Cabeçalho do Chat -->
+      <div class="px-4 py-3 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white text-base shadow-sm">
+            ✨
+          </div>
+          <div>
+            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 leading-tight">
+              Oikos Inteligência
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            </h4>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">Gemini Nativo • Finanças em Tempo Real</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="toggleOikosChat()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 text-sm transition" title="Fechar">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Histórico de Mensagens -->
+      <div id="oikos-chat-messages" class="flex-1 p-3.5 space-y-3 overflow-y-auto text-xs">
+        <!-- Boas-vindas -->
+        <div class="flex gap-2 items-start">
+          <div class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs shrink-0 font-bold">
+            🤖
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 rounded-2xl rounded-tl-none px-3.5 py-2.5 max-w-[85%] leading-relaxed shadow-sm">
+            Olá! Sou o assistente inteligente do <strong>Oikos</strong>. Você pode me perguntar saldos ou pedir para registrar receitas, despesas e turnos em linguagem natural!
+          </div>
+        </div>
+      </div>
+
+      <!-- Sugestões Rápidas -->
+      <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-100 dark:border-slate-800/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <button type="button" onclick="enviarMensagemSugerida('Qual meu saldo atual?')" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition cursor-pointer">
+          💰 Saldos
+        </button>
+        <button type="button" onclick="enviarMensagemSugerida('Gastei 50 no mercado no cartão')" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-medium bg-slate-200/60 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300/40 dark:border-slate-700 transition cursor-pointer">
+          🛒 Mercado
+        </button>
+        <button type="button" onclick="enviarMensagemSugerida('Gastei 50 de gasolina no MP')" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-medium bg-slate-200/60 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300/40 dark:border-slate-700 transition cursor-pointer">
+          ⛽ Gasolina
+        </button>
+        <button type="button" onclick="enviarMensagemSugerida('Turno hoje 150 online e 40 dinheiro')" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-medium bg-slate-200/60 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300/40 dark:border-slate-700 transition cursor-pointer">
+          🚗 Turno 99
+        </button>
+      </div>
+
+      <!-- Indicador de Carregamento (Digitando...) -->
+      <div id="oikos-chat-typing" class="hidden px-4 py-2 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800/40 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+        <div class="flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-bounce" style="animation-delay: 0ms"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-bounce" style="animation-delay: 150ms"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-bounce" style="animation-delay: 300ms"></span>
+        </div>
+        <span>Oikos pensando...</span>
+      </div>
+
+      <!-- Formulário de Envio -->
+      <form id="oikos-chat-form" onsubmit="executarEnviarMensagemChat(event)" class="p-2.5 bg-slate-100/80 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
+        <input type="text" id="oikos-chat-input" placeholder="Digite uma dúvida ou lançamento..." autocomplete="off"
+          class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition">
+        <button type="submit" id="oikos-chat-send-btn" aria-label="Enviar"
+          class="p-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer">
+          <svg class="w-4 h-4 rotate-90" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"></path>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCRIPT GLOBAL PWA & UTILS -->
+  <script>
+    // Registro do Service Worker para PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('PWA Service Worker ativo no escopo:', reg.scope))
+          .catch(err => console.error('Falha ao registrar PWA Service Worker:', err));
+      });
+    }
+
+    // Instalação PWA
+    let deferredPrompt;
+    const pwaBanner = document.getElementById('pwa-install-banner');
+    const btnInstall = document.getElementById('btn-install-pwa');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (pwaBanner) pwaBanner.classList.remove('hidden');
+    });
+
+    if (btnInstall) {
+      btnInstall.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log('Decisão PWA:', outcome);
+        deferredPrompt = null;
+        if (pwaBanner) pwaBanner.classList.add('hidden');
+      });
+    }
+
+    // Toast de Notificação
+    function showToast(title, message, isError = false) {
+      const toast = document.getElementById('toast');
+      const tTitle = document.getElementById('toast-title');
+      const tMsg = document.getElementById('toast-msg');
+
+      tTitle.textContent = title;
+      tMsg.textContent = message;
+      if (isError) {
+        tTitle.className = 'font-bold text-sm text-rose-400';
+        toast.className = toast.className.replace('border-emerald-500/50', 'border-rose-500/50');
+      } else {
+        tTitle.className = 'font-bold text-sm text-emerald-400';
+        toast.className = toast.className.replace('border-rose-500/50', 'border-emerald-500/50');
+      }
+
+      toast.classList.remove('-translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-20', 'opacity-0');
+      }, 3500);
+    }
+
+    // --- GESTÃO DA SIDEBAR RECOLHÍVEL (EXPANDIR / RECOLHER) ---
+    function updateSidebarUI() {
+      const isCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+      const toggleText = document.getElementById('sidebar-toggle-text');
+      const toggleIcon = document.getElementById('sidebar-toggle-icon');
+      if (toggleText) {
+        toggleText.textContent = isCollapsed ? 'Expandir Menu' : 'Recolher Menu';
+      }
+      if (toggleIcon) {
+        if (isCollapsed) {
+          toggleIcon.classList.add('rotate-180');
+        } else {
+          toggleIcon.classList.remove('rotate-180');
+        }
+      }
+    }
+
+    function toggleSidebar() {
+      const isCollapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+      localStorage.setItem('oikos-sidebar-collapsed', isCollapsed ? 'true' : 'false');
+      updateSidebarUI();
+    }
+
+    // --- CONTROLE DO MOBILE DRAWER (MENU MÓVEL DESLIZANTE) ---
+    function toggleMobileDrawer(abrir) {
+      const drawer = document.getElementById('mobile-drawer');
+      const backdrop = document.getElementById('mobile-drawer-backdrop');
+      const panel = document.getElementById('mobile-drawer-panel');
+      if (!drawer || !backdrop || !panel) return;
+
+      if (abrir) {
+        drawer.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        setTimeout(() => {
+          backdrop.classList.remove('opacity-0');
+          backdrop.classList.add('opacity-100');
+          panel.classList.remove('-translate-x-full');
+          panel.classList.add('translate-x-0');
+        }, 10);
+      } else {
+        backdrop.classList.remove('opacity-100');
+        backdrop.classList.add('opacity-0');
+        panel.classList.remove('translate-x-0');
+        panel.classList.add('-translate-x-full');
+        document.body.classList.remove('overflow-hidden');
+        setTimeout(() => {
+          drawer.classList.add('hidden');
+        }, 300);
+      }
+    }
+
+    // Fechar drawer móvel com tecla ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleMobileDrawer(false);
+      }
+    });
+
+    // --- GESTÃO DE TEMA CLARO / NOTURNO (LIGHT & DARK MODE) ---
+    function updateThemeUI(isDark) {
+      const icon = document.getElementById('theme-icon');
+      const text = document.getElementById('theme-text');
+      if (icon) icon.textContent = isDark ? '🌙' : '☀️';
+      if (text) text.textContent = isDark ? 'Noturno' : 'Claro';
+
+      // Atualizar também nos controles da Sidebar, Topbar Mobile e Mobile Drawer
+      const sIcon = document.getElementById('sidebar-theme-icon');
+      const sText = document.getElementById('sidebar-theme-text');
+      if (sIcon) sIcon.textContent = isDark ? '🌙' : '☀️';
+      if (sText) sText.textContent = isDark ? 'Modo Noturno' : 'Modo Claro';
+
+      const mIcon = document.getElementById('mobile-theme-icon');
+      if (mIcon) mIcon.textContent = isDark ? '🌙' : '☀️';
+
+      const dIcon = document.getElementById('drawer-theme-icon');
+      const dText = document.getElementById('drawer-theme-text');
+      if (dIcon) dIcon.textContent = isDark ? '🌙' : '☀️';
+      if (dText) dText.textContent = isDark ? 'Modo Noturno' : 'Modo Claro';
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('oikos-theme') || 'dark';
+      const isDark = saved === 'dark';
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      updateThemeUI(isDark);
+      updateSidebarUI();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const newTheme = isDark ? 'light' : 'dark';
+      if (newTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      localStorage.setItem('oikos-theme', newTheme);
+      updateThemeUI(newTheme === 'dark');
+    }
+
+    // --- CHAT INTELIGENTE OIKOS (GEMINI API) ---
+    function toggleOikosChat() {
+      const chatWin = document.getElementById('oikos-chat-window');
+      if (!chatWin) return;
+      const isHidden = chatWin.classList.contains('hidden');
+      if (isHidden) {
+        chatWin.classList.remove('hidden');
+        setTimeout(() => {
+          const input = document.getElementById('oikos-chat-input');
+          if (input) input.focus();
+        }, 100);
+      } else {
+        chatWin.classList.add('hidden');
+      }
+    }
+
+    function enviarMensagemSugerida(msg) {
+      const input = document.getElementById('oikos-chat-input');
+      if (!input) return;
+      input.value = msg;
+      const form = document.getElementById('oikos-chat-form');
+      if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+
+    async function executarEnviarMensagemChat(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('oikos-chat-input');
+      const messagesContainer = document.getElementById('oikos-chat-messages');
+      const typingIndicator = document.getElementById('oikos-chat-typing');
+      const sendBtn = document.getElementById('oikos-chat-send-btn');
+      
+      const texto = (input.value || '').trim();
+      if (!texto) return;
+
+      // 1. Renderiza mensagem do usuário
+      const userBubble = document.createElement('div');
+      userBubble.className = 'flex justify-end';
+      userBubble.innerHTML = `
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2 max-w-[85%] leading-relaxed shadow-sm">
+          ${escapeHtml(texto)}
+        </div>
+      `;
+      messagesContainer.appendChild(userBubble);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+      // Limpa input e bloqueia envio temporariamente
+      input.value = '';
+      input.disabled = true;
+      if (sendBtn) sendBtn.disabled = true;
+      if (typingIndicator) typingIndicator.classList.remove('hidden');
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mensagem: texto })
+        });
+        const data = await response.json();
+
+        if (typingIndicator) typingIndicator.classList.add('hidden');
+
+        // Formata resposta do assistente (quebras de linha e negrito)
+        const respostaFormatada = formatarRespostaChat(data.resposta || 'Sem resposta.');
+
+        const botBubble = document.createElement('div');
+        botBubble.className = 'flex gap-2 items-start';
+        botBubble.innerHTML = `
+          <div class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs shrink-0 font-bold">
+            🤖
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 rounded-2xl rounded-tl-none px-3.5 py-2.5 max-w-[85%] leading-relaxed shadow-sm">
+            ${respostaFormatada}
+          </div>
+        `;
+        messagesContainer.appendChild(botBubble);
+
+        if (data.acao) {
+          showToast('Ação Realizada!', 'Lançamento registrado com sucesso pela IA.');
+        }
+      } catch (err) {
+        if (typingIndicator) typingIndicator.classList.add('hidden');
+        const errBubble = document.createElement('div');
+        errBubble.className = 'flex gap-2 items-start';
+        errBubble.innerHTML = `
+          <div class="w-6 h-6 rounded-full bg-rose-500/20 text-rose-500 flex items-center justify-center text-xs shrink-0 font-bold">
+            ⚠️
+          </div>
+          <div class="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-2xl rounded-tl-none px-3.5 py-2.5 max-w-[85%] leading-relaxed shadow-sm">
+            Desculpe, ocorreu uma instabilidade ao conectar com o assistente.
+          </div>
+        `;
+        messagesContainer.appendChild(errBubble);
+      } finally {
+        input.disabled = false;
+        if (sendBtn) sendBtn.disabled = false;
+        input.focus();
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+
+    function formatarRespostaChat(texto) {
+      let safe = escapeHtml(texto);
+      safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/\n/g, '<br>');
+      return safe;
+    }
+
+    // Inicializa listeners e estado do tema
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initTheme);
+    } else {
+      initTheme();
+    }
+  </script>
+  
+<script>
+  let contaIdParaBaixar = null;
+  let contaIdParaExcluir = null;
+  let contaDescParaExcluir = '';
+
+  function confirmarBaixa(id, desc, val, contaNome, contaId, contaDefinida) {
+    contaIdParaBaixar = id;
+    document.getElementById('modal-desc').textContent = `Deseja dar baixa imediata na conta: ${desc}?`;
+    document.getElementById('modal-valor').textContent = val;
+
+    const selectConta = document.getElementById('modal-baixa-conta');
+    const avisoConta = document.getElementById('modal-baixa-aviso-conta');
+    if (selectConta) {
+      let selecionou = false;
+      if (contaId) {
+        for (const opt of selectConta.options) {
+          if (String(opt.value) === String(contaId)) {
+            selectConta.value = opt.value;
+            selecionou = true;
+            break;
+          }
+        }
+      }
+      if (!selecionou && contaNome) {
+        const alvo = String(contaNome).trim().toLowerCase();
+        for (const opt of selectConta.options) {
+          const optNome = String(opt.getAttribute('data-nome') || '').trim().toLowerCase();
+          if (optNome === alvo) {
+            selectConta.value = opt.value;
+            selecionou = true;
+            break;
+          }
+        }
+      }
+      if (!selecionou && selectConta.options.length > 0) {
+        selectConta.selectedIndex = 0; // Conta padrão principal (Mercado Pago)
+      }
+    }
+    if (avisoConta) {
+      if (contaDefinida === false) {
+        avisoConta.classList.remove('hidden');
+      } else {
+        avisoConta.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('modal-baixa').classList.remove('hidden');
+  }
+
+  function fecharModalBaixa() {
+    contaIdParaBaixar = null;
+    document.getElementById('modal-baixa').classList.add('hidden');
+  }
+
+  function abrirModalExcluirConta(id, desc, val, data) {
+    contaIdParaExcluir = id;
+    contaDescParaExcluir = desc;
+    document.getElementById('modal-excluir-desc').textContent = desc;
+    document.getElementById('modal-excluir-valor').textContent = val;
+    document.getElementById('modal-excluir-detalhes').textContent = `Vencimento: ${data || 'Hoje'}`;
+    document.getElementById('modal-excluir-conta').classList.remove('hidden');
+  }
+
+  function fecharModalExcluirConta() {
+    contaIdParaExcluir = null;
+    contaDescParaExcluir = '';
+    document.getElementById('modal-excluir-conta').classList.add('hidden');
+  }
+
+  function atualizarDashboardAposAcao(totais, idRemovido) {
+    if (idRemovido) {
+      const row = document.getElementById(`conta-row-${idRemovido}`);
+      if (row) {
+        row.style.transition = 'all 0.4s ease';
+        row.style.opacity = '0';
+        row.style.transform = 'scale(0.95)';
+        setTimeout(() => {
+          row.remove();
+          // Verificar se listas ficaram vazias
+          const listaHoje = document.getElementById('lista-vence-hoje');
+          const emptyHoje = document.getElementById('empty-vence-hoje');
+          if (listaHoje && listaHoje.querySelectorAll('[id^="conta-row-"]').length === 0) {
+            listaHoje.classList.add('hidden');
+            if (emptyHoje) emptyHoje.classList.remove('hidden');
+          }
+          const listaAtrasadas = document.getElementById('lista-atrasadas');
+          const emptyAtrasadas = document.getElementById('empty-atrasadas');
+          if (listaAtrasadas && listaAtrasadas.querySelectorAll('[id^="conta-row-"]').length === 0) {
+            listaAtrasadas.classList.add('hidden');
+            if (emptyAtrasadas) emptyAtrasadas.classList.remove('hidden');
+          }
+        }, 400);
+      }
+    }
+
+    if (totais) {
+      // 1. Atualizar cards de Despesa Mensal Comprometida
+      if (totais.despesa_mensal) {
+        const el = document.getElementById('despesa-mensal-display');
+        if (el) el.textContent = totais.despesa_mensal;
+      }
+      if (totais.despesas_pagas) {
+        const el = document.getElementById('despesas-pagas-display');
+        if (el) el.textContent = totais.despesas_pagas;
+      }
+      if (totais.despesas_pendentes) {
+        const el = document.getElementById('despesas-pendentes-display');
+        if (el) el.textContent = totais.despesas_pendentes;
+      }
+      if (totais.saldo_caixa) {
+        const el = document.getElementById('saldo-caixa-display');
+        if (el) el.textContent = totais.saldo_caixa;
+      }
+
+      // 2. Atualizar totais e contadores de Vence Hoje
+      if (totais.tot_vence_hoje !== undefined) {
+        const el = document.getElementById('total-vence-hoje');
+        if (el) el.textContent = `Total: ${totais.tot_vence_hoje}`;
+      }
+      if (totais.qtd_vence_hoje !== undefined) {
+        const c = document.getElementById('count-vence-hoje');
+        if (c) c.textContent = totais.qtd_vence_hoje;
+        const b = document.getElementById('badge-hoje-topo');
+        const nb = document.getElementById('num-hoje-topo');
+        if (b && nb) {
+          nb.textContent = totais.qtd_vence_hoje;
+          if (totais.qtd_vence_hoje > 0) b.classList.remove('hidden');
+          else b.classList.add('hidden');
+        }
+      }
+
+      // 3. Atualizar totais e contadores de Atrasadas
+      if (totais.tot_atrasadas !== undefined) {
+        const el = document.getElementById('total-atrasadas');
+        if (el) el.textContent = `Total: ${totais.tot_atrasadas}`;
+      }
+      if (totais.qtd_atrasadas !== undefined) {
+        const c = document.getElementById('count-atrasadas');
+        if (c) c.textContent = totais.qtd_atrasadas;
+        const b = document.getElementById('badge-atrasadas-topo');
+        const nb = document.getElementById('num-atrasadas-topo');
+        if (b && nb) {
+          nb.textContent = totais.qtd_atrasadas;
+          if (totais.qtd_atrasadas > 0) b.classList.remove('hidden');
+          else b.classList.add('hidden');
+        }
+      }
+
+      // 4. Próximos 7 dias
+      if (totais.tot_prox7 !== undefined) {
+        const el = document.getElementById('tot-prox7-display');
+        if (el) el.textContent = totais.tot_prox7;
+      }
+      if (totais.qtd_prox7 !== undefined) {
+        const el = document.getElementById('qtd-prox7-display');
+        if (el) el.textContent = `${totais.qtd_prox7} contas`;
+      }
+
+      // 5. Atualizar card "Minhas Contas" e opções do seletor de baixa sem reload
+      if (Array.isArray(totais.contas)) {
+        const selectConta = document.getElementById('modal-baixa-conta');
+        totais.contas.forEach(c => {
+          const elSaldo = document.getElementById(`conta-saldo-${c.id}`);
+          if (elSaldo && c.saldo_formatado) {
+            elSaldo.textContent = c.saldo_formatado;
+            elSaldo.classList.add('text-emerald-500', 'scale-105');
+            setTimeout(() => {
+              elSaldo.classList.remove('text-emerald-500', 'scale-105');
+            }, 900);
+          }
+          if (selectConta && c.saldo_formatado) {
+            for (const opt of selectConta.options) {
+              if (String(opt.value) === String(c.id)) {
+                opt.textContent = `${c.nome} (${c.saldo_formatado})`;
+                break;
+              }
+            }
+          }
+        });
+      }
+    }
+  }
+
+  document.getElementById('modal-btn-confirmar').addEventListener('click', async () => {
+    if (!contaIdParaBaixar) return;
+    const id = contaIdParaBaixar;
+    const selectConta = document.getElementById('modal-baixa-conta');
+    const contaIdSelecionada = selectConta ? parseInt(selectConta.value, 10) : 1;
+    const contaNomeSelecionada = (selectConta && selectConta.selectedOptions[0])
+      ? selectConta.selectedOptions[0].getAttribute('data-nome')
+      : 'Mercado Pago';
+    fecharModalBaixa();
+
+    try {
+      const response = await fetch(`/api/baixa/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transacao_id: id,
+          conta_id: contaIdSelecionada,
+          conta: contaNomeSelecionada
+        })
+      });
+      const data = await response.json();
+
+      if (data.sucesso) {
+        showToast('Baixa Concluída', data.mensagem);
+        atualizarDashboardAposAcao(data.novos_totais, id);
+      } else {
+        showToast('Erro ao Baixar', data.erro || 'Falha ao processar pagamento.', true);
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+    }
+  });
+
+  async function executarExclusaoConta(escopo) {
+    if (!contaIdParaExcluir) return;
+    const id = contaIdParaExcluir;
+    const btn1 = document.getElementById('btn-excluir-pontual');
+    const btn2 = document.getElementById('btn-excluir-recorrente');
+    if (btn1) btn1.disabled = true;
+    if (btn2) btn2.disabled = true;
+
+    fecharModalExcluirConta();
+
+    try {
+      const response = await fetch('/contas/excluir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transacao_id: id, escopo: escopo })
+      });
+      const data = await response.json();
+
+      if (data.sucesso) {
+        const tituloToast = escopo === 'recorrente' ? 'Recorrência Encerrada' : 'Lançamento Excluído';
+        showToast(tituloToast, data.mensagem);
+        atualizarDashboardAposAcao(data.novos_totais, id);
+      } else {
+        showToast('Erro ao Excluir', data.erro || 'Falha na exclusão da conta.', true);
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+    } finally {
+      if (btn1) btn1.disabled = false;
+      if (btn2) btn2.disabled = false;
+    }
+  }
+
+  async function salvarMetaHoras() {
+    const input = document.getElementById('input-horas-meta');
+    const val = parseFloat(input.value);
+    if (isNaN(val) || val < 0.5 || val > 16) {
+      showToast('Valor Inválido', 'Informe entre 0.5h e 16h.', true);
+      return;
+    }
+    const formData = new FormData();
+    formData.append('horas', val);
+
+    try {
+      const response = await fetch('/api/meta-horas', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await response.json();
+      if (data.sucesso) {
+        showToast('Meta Atualizada', `Meta alterada para ${data.horas}h (${data.nova_meta})`);
+        const elMeta = document.getElementById('meta-valor-display');
+        if (elMeta) elMeta.textContent = data.nova_meta;
+      } else {
+        showToast('Erro', data.detail || 'Não foi possível salvar.', true);
+      }
+    } catch (err) {
+      showToast('Erro de Conexão', err.message, true);
+    }
+  }
+</script>
+
+</body>
+</html>
