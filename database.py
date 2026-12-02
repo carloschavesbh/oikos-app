@@ -191,6 +191,13 @@ class PostgresCursorWrapper:
         import psycopg2
         try:
             return fn_exec()
+        except psycopg2.errors.InFailedSqlTransaction:
+            try:
+                self._connection.rollback()
+                self._connection.autocommit = True
+            except Exception:
+                pass
+            return fn_exec()
         except (psycopg2.OperationalError, psycopg2.InterfaceError) as err:
             if self._wrapper is not None and self._wrapper._reconectar():
                 self._connection = self._wrapper._conn
@@ -469,6 +476,12 @@ def conectar_db_hibrido(pooled: bool = True, db_path_sqlite: Optional[str] = Non
                         c_to.execute("SET statement_timeout = 8000")
                 except Exception:
                     pass
+                import psycopg2.extensions
+                if raw.get_transaction_status() == psycopg2.extensions.TRANSACTION_STATUS_INERROR:
+                    try:
+                        raw.rollback()
+                    except Exception:
+                        pass
                 return PostgresConnectionWrapper(raw, pool=pool, dsn_url=url)
             except Exception as e_pool:
                 print(f"[POOL WARN] Falha no getconn() do pool ({e_pool}); caindo para conexão direta.", file=sys.stderr, flush=True)
