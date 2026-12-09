@@ -714,9 +714,10 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
         saldo_final_lote = float(row_sf[0]) if (row_sf and row_sf[0] is not None) else None
         if saldo_final_lote is not None and conta_id:
             hoje_str = datetime.now().strftime("%Y-%m-%d")
+            cur.execute("UPDATE ajustes_saldo SET status = 'substituido' WHERE conta_id = ? AND tipo = 'marco_inicial' AND status = 'ativo'", (conta_id,))
             cur.execute("""
-                INSERT INTO ajustes_saldo (conta_id, data, saldo_informado_centavos, motivo, status)
-                VALUES (?, ?, ?, ?, 'ativo')
+                INSERT INTO ajustes_saldo (conta_id, data, saldo_informado_centavos, tipo, motivo, status)
+                VALUES (?, ?, ?, 'marco_inicial', ?, 'ativo')
             """, (conta_id, hoje_str, int(round(saldo_final_lote * 100)), f"Saldo final do extrato CSV {nome_arquivo}"))
     except Exception:
         pass
