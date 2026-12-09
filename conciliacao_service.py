@@ -268,6 +268,18 @@ def sugerir_classificacao_e_matching(item: Dict[str, Any], transacoes_db: List[D
         "motivo_ignorado": ""
     }
 
+    # 0. Checar se o ID externo (API ou CSV) já existe no banco
+    ref_id_item = str(item.get("ref_id") or "").strip()
+    if ref_id_item:
+        ids_possiveis = {ref_id_item, f"mp_{ref_id_item}"}
+        for t in transacoes_db:
+            if str(t.get("id_externo") or "").strip() in ids_possiveis:
+                resultado["acao_sugerida"] = "ignorar"
+                resultado["tipo_alerta"] = "ja_importado"
+                resultado["transacao_id_sugerida"] = t.get("id")
+                resultado["motivo_ignorado"] = "Operação já importada (ID externo equivalente)."
+                return resultado
+
     # 1. Checar Transferências Internas e Cofrinhos
     if any(termo in desc_norm for termo in ["DINHEIRORETIRADO", "DINHEIRORESERVADO", "CONTASDECASA", "COFRINHO"]):
         resultado["acao_sugerida"] = "transferencia"
@@ -427,7 +439,7 @@ def processar_previa_importacao(conteudo_bytes: bytes, nome_arquivo: str, conta_
     p_fim = dados_csv["periodo_fim"] or "2026-12-31"
 
     cur.execute("""
-        SELECT id, data, descricao, valor, tipo, categoria, subcategoria, conta, pago, status_pagamento
+        SELECT id, data, descricao, valor, tipo, categoria, subcategoria, conta, pago, status_pagamento, id_externo
         FROM transacoes
         WHERE data >= ? AND data <= ?
     """, (p_inicio, p_fim))
