@@ -173,6 +173,7 @@ def parse_csv_mercado_pago(conteudo_texto: str) -> Dict[str, Any]:
 
     transacoes = []
     linha_num = idx_cabecalho_tx + 1
+    ultimo_saldo_parcial = None
 
     for row in reader:
         linha_num += 1
@@ -188,6 +189,7 @@ def parse_csv_mercado_pago(conteudo_texto: str) -> Dict[str, Any]:
         if "PARTIAL_BALANCE" in col_map and len(row) > col_map["PARTIAL_BALANCE"]:
             try:
                 saldo_parcial = float(row[col_map["PARTIAL_BALANCE"]].strip().replace(".", "").replace(",", "."))
+                ultimo_saldo_parcial = saldo_parcial
             except Exception:
                 pass
 
@@ -227,6 +229,8 @@ def parse_csv_mercado_pago(conteudo_texto: str) -> Dict[str, Any]:
     if creditos_totais == 0.0 and debitos_totais == 0.0:
         creditos_totais = sum(t["valor"] for t in transacoes if t["tipo"] == "receita")
         debitos_totais = sum(t["valor"] for t in transacoes if t["tipo"] == "despesa")
+    if ultimo_saldo_parcial is not None and saldo_final == 0.0:
+        saldo_final = ultimo_saldo_parcial
 
     return {
         "saldo_inicial": saldo_inicial,
@@ -663,6 +667,27 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
             resumo["transferencias_criadas"] += 1
             status_item = "conciliado"
 
+            # Atualizar saldo do Cofrinho se for "Dinheiro reservado ..." ou "Dinheiro retirado ..."
+            desc_low = desc_final.lower()
+            eh_reserva = desc_low.startswith("dinheiro reservado")
+            eh_retirada = desc_low.startswith("dinheiro retirado")
+            if eh_reserva or eh_retirada:
+                prefixo_len = len("dinheiro reservado") if eh_reserva else len("dinheiro retirado")
+                nome_cofre = desc_final[prefixo_len:].strip(" :-") or "Cofrinho Mercado Pago"
+                cur.execute("SELECT id, saldo_confirmado FROM cofrinhos WHERE LOWER(nome) = LOWER(?)", (nome_cofre,))
+                row_cofre = cur.fetchone()
+                if row_cofre:
+                    cofre_id = row_cofre[0]
+                    saldo_atual_cofre = float(row_cofre[1] or 0.0)
+                    novo_saldo_cofre = round(saldo_atual_cofre + val if eh_reserva else max(0.0, saldo_atual_cofre - val), 2)
+                    cur.execute("UPDATE cofrinhos SET saldo_confirmado = ? WHERE id = ?", (novo_saldo_cofre, cofre_id))
+                else:
+                    saldo_inicial_cofre = round(val if eh_reserva else 0.0, 2)
+                    cur.execute(
+                        "INSERT INTO cofrinhos (nome, saldo_confirmado, finalidade) VALUES (?, ?, 'reserva')",
+                        (nome_cofre, saldo_inicial_cofre)
+                    )
+
         elif acao == "ignorar":
             status_item = "ignorado"
             resumo["ignorados"] += 1
@@ -681,6 +706,20 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
                 motivo_ignorado = ?
             WHERE id = ?
         """, (acao, tx_efetiva, status_item, desc_final, motivo, iid))
+
+    # Atualizar saldo da conta principal com o saldo_final do extrato CSV (se disponível)
+    try:
+        cur.execute("SELECT saldo_final FROM lotes_importacao WHERE id = ?", (lote_id,))
+        row_sf = cur.fetchone()
+        saldo_final_lote = float(row_sf[0]) if (row_sf and row_sf[0] is not None) else None
+        if saldo_final_lote is not None and conta_id:
+            hoje_str = datetime.now().strftime("%Y-%m-%d")
+            cur.execute("""
+                INSERT INTO ajustes_saldo (conta_id, data, saldo_informado_centavos, motivo, status)
+                VALUES (?, ?, ?, ?, 'ativo')
+            """, (conta_id, hoje_str, int(round(saldo_final_lote * 100)), f"Saldo final do extrato CSV {nome_arquivo}"))
+    except Exception:
+        pass
 
     # Atualizar status do lote
     cur.execute("UPDATE lotes_importacao SET status = 'confirmado' WHERE id = ?", (lote_id,))

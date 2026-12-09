@@ -3753,6 +3753,26 @@ async def api_cofrinho_guardar(
         conn.close()
 
 
+@app.post("/api/cofrinhos/{cofrinho_id}/editar-saldo")
+async def api_cofrinho_editar_saldo(cofrinho_id: int, request: Request):
+    """Permite editar manualmente o saldo/rendimento acumulado de um cofrinho."""
+    try:
+        body = await request.json()
+        novo_saldo = converter_valor_monetario(body.get("saldo"), default=None)
+    except Exception:
+        novo_saldo = None
+    if novo_saldo is None or novo_saldo < 0:
+        return JSONResponse(status_code=400, content={"sucesso": False, "erro": "Informe um saldo válido."})
+    conn = conectar_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE cofrinhos SET saldo_confirmado = ? WHERE id = ?", (round(float(novo_saldo), 2), cofrinho_id))
+        conn.commit()
+        return {"sucesso": True, "cofrinho_id": cofrinho_id, "saldo_confirmado": round(float(novo_saldo), 2)}
+    finally:
+        conn.close()
+
+
 @app.post("/api/cofrinhos/resgatar")
 async def api_cofrinho_resgatar(
     cofrinho_id: int = Form(...),
@@ -3776,6 +3796,26 @@ async def api_cofrinho_resgatar(
             return {"sucesso": True, "mensagem": msg}
         else:
             return JSONResponse(status_code=400, content={"sucesso": False, "erro": msg})
+    finally:
+        conn.close()
+
+
+@app.post("/api/cofrinhos/{cofrinho_id}/editar-saldo")
+async def api_cofrinho_editar_saldo(cofrinho_id: int, request: Request):
+    """Permite editar manualmente o saldo/rendimento acumulado de um cofrinho."""
+    try:
+        body = await request.json()
+        novo_saldo = converter_valor_monetario(body.get("saldo"), default=None)
+    except Exception:
+        novo_saldo = None
+    if novo_saldo is None or novo_saldo < 0:
+        return JSONResponse(status_code=400, content={"sucesso": False, "erro": "Informe um saldo válido."})
+    conn = conectar_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE cofrinhos SET saldo_confirmado = ? WHERE id = ?", (round(float(novo_saldo), 2), cofrinho_id))
+        conn.commit()
+        return {"sucesso": True, "cofrinho_id": cofrinho_id, "saldo_confirmado": round(float(novo_saldo), 2)}
     finally:
         conn.close()
 
@@ -7094,6 +7134,26 @@ async def api_definir_missao(request: Request, transacao_id: Optional[int] = For
             return {"sucesso": True, "mensagem": msg, "transacao_id": tid}
         else:
             return JSONResponse(status_code=400, content={"sucesso": False, "erro": msg})
+    finally:
+        conn.close()
+
+
+@app.post("/api/cofrinhos/{cofrinho_id}/editar-saldo")
+async def api_cofrinho_editar_saldo(cofrinho_id: int, request: Request):
+    """Permite editar manualmente o saldo/rendimento acumulado de um cofrinho."""
+    try:
+        body = await request.json()
+        novo_saldo = converter_valor_monetario(body.get("saldo"), default=None)
+    except Exception:
+        novo_saldo = None
+    if novo_saldo is None or novo_saldo < 0:
+        return JSONResponse(status_code=400, content={"sucesso": False, "erro": "Informe um saldo válido."})
+    conn = conectar_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE cofrinhos SET saldo_confirmado = ? WHERE id = ?", (round(float(novo_saldo), 2), cofrinho_id))
+        conn.commit()
+        return {"sucesso": True, "cofrinho_id": cofrinho_id, "saldo_confirmado": round(float(novo_saldo), 2)}
     finally:
         conn.close()
 
