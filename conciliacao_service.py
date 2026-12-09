@@ -708,8 +708,8 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
             resumo["transferencias_criadas"] += 1
             status_item = "conciliado"
 
-            # Sem comprovação de que o cofrinho já reflete a movimentação: não ajustar saldo automaticamente
-            eh_movimento_novo_cofrinho = False
+            # Só ajusta saldo do cofrinho se o usuário confirmar explicitamente na revisão (atualizar_cofrinho=True)
+            eh_movimento_novo_cofrinho = bool(decisao.get("atualizar_cofrinho") is True)
 
             desc_low = desc_final.lower()
             eh_reserva = desc_low.startswith("dinheiro reservado")

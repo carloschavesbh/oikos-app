@@ -214,6 +214,10 @@
                     <button type="button" onclick="salvarRascunhoLote()" class="touch-target px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 text-xs font-bold transition">
                         Salvar Rascunho Pendente
                     </button>
+                    <label class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="chkAtualizarCofrinho" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                        <span>Atualizar saldo dos Cofrinhos automaticamente</span>
+                    </label>
                     <button type="button" onclick="confirmarConciliacaoLote()" class="touch-target px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Aprovar e Gravar Conciliação</span>
@@ -669,6 +673,7 @@ async function confirmarConciliacaoLote() {
         }
 
         // Montar payload de decisões com suporte a descrição editada
+        const atualizarCofrinho = document.getElementById('chkAtualizarCofrinho')?.checked ?? true;
         const decisoes = dadosPreviaGlobal.itens.map((it, idx) => ({
             item_id: idx + 1,
             acao: it.acao_sugerida,
@@ -677,6 +682,7 @@ async function confirmarConciliacaoLote() {
             descricao_original: it.descricao,
             categoria: it.categoria_sugerida,
             subcategoria: it.subcategoria_sugerida,
+            atualizar_cofrinho: atualizarCofrinho,
             motivo: it.motivo_ignorado || "Aprovado pelo usuário"
         }));
 
