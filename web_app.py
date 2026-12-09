@@ -101,7 +101,7 @@ async def adicionar_server_timing(request: Request, call_next):
     return response
 
 
-_AUTH_ROTAS_PUBLICAS = ("/healthz", "/login", "/logout", "/manifest.json", "/sw.js", "/favicon.ico")
+_AUTH_ROTAS_PUBLICAS = ("/healthz", "/login", "/logout", "/manifest.json", "/sw.js", "/favicon.ico", "/api/webhooks/mercadopago")
 
 
 def _verificar_senha_oikos(senha_digitada: str) -> bool:
@@ -254,6 +254,23 @@ OIKOS_EDICAO_NOME = os.environ.get("OIKOS_EDICAO_NOME", "Pessoal")
 templates.env.globals["OIKOS_EDICAO_NOME"] = OIKOS_EDICAO_NOME
 
 
+async def _loop_sincronizar_mercadopago():
+    """Tarefa em segundo plano que sincroniza movimentações e saldo do Mercado Pago a cada 15 minutos."""
+    await asyncio.sleep(30)
+    while True:
+        try:
+            from services.mercadopago_service import sincronizar_mercadopago
+            data_ini = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
+            res = await asyncio.to_thread(sincronizar_mercadopago, data_inicio=data_ini)
+            print(
+                f"[MP Auto-Sync] status={res.get('status')} importados={res.get('importados', 0)} saldo_mp={res.get('saldo_real_mp')}",
+                flush=True,
+            )
+        except Exception as e:
+            print(f"[MP Auto-Sync] Erro na sincronização automática: {e}", flush=True)
+        await asyncio.sleep(15 * 60)
+
+
 @app.on_event("startup")
 async def startup_event():
     try:
@@ -261,6 +278,7 @@ async def startup_event():
         conn.close()
     except Exception as e:
         print(f"Aviso no startup ao inicializar banco: {e}")
+    asyncio.create_task(_loop_sincronizar_mercadopago())
 
 
 @app.get("/manifest.json", include_in_schema=False)
@@ -9904,3 +9922,38 @@ async def api_sincronizar_mercadopago_ajustar_saldo(request: Request):
         return JSONResponse(status_code=400, content={"status": "erro", "erro": "Informe um saldo real válido."})
     from services.mercadopago_service import ajustar_saldo_para_mp
     return ajustar_saldo_para_mp(saldo_real)
+
+
+@app.post("/api/webhooks/mercadopago")
+async def api_webhook_mercadopago(request: Request):
+    """Recebe notificações de pagamento/movimentação do Mercado Pago e dispara sincronização imediata."""
+    payload = {}
+    try:
+        payload = await request.json()
+    except Exception:
+        pass
+
+    topic = (
+        (payload.get("type") if isinstance(payload, dict) else None)
+        or (payload.get("topic") if isinstance(payload, dict) else None)
+        or request.query_params.get("type")
+        or request.query_params.get("topic")
+        or ""
+    ).lower()
+
+    if not topic or "payment" in topic or "merchant_order" in topic:
+        async def _disparar_sync():
+            try:
+                from services.mercadopago_service import sincronizar_mercadopago
+                data_ini = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
+                res = await asyncio.to_thread(sincronizar_mercadopago, data_inicio=data_ini)
+                print(
+                    f"[MP Webhook] Sync disparado (topic={topic or 'geral'}): status={res.get('status')} importados={res.get('importados', 0)}",
+                    flush=True,
+                )
+            except Exception as e:
+                print(f"[MP Webhook] Erro ao sincronizar: {e}", flush=True)
+
+        asyncio.create_task(_disparar_sync())
+
+    return {"status": "ok"}

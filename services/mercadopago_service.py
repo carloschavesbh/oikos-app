@@ -370,7 +370,7 @@ def ajustar_saldo_para_mp(saldo_real_mp: float) -> Dict[str, Any]:
 
 
 def sincronizar_mercadopago(data_inicio: str = "2026-11-19", data_fim: str = None) -> Dict[str, Any]:
-    """Compatibilidade com chamada direta: importa apenas itens com status 'novo'."""
+    """Compatibilidade com chamada direta: importa apenas itens com status 'novo' e atualiza saldo real MP."""
     if not data_fim:
         data_fim = datetime.now().strftime("%Y-%m-%d")
     sim = simular_conciliacao_mp(data_inicio, data_fim)
@@ -384,10 +384,23 @@ def sincronizar_mercadopago(data_inicio: str = "2026-11-19", data_fim: str = Non
     ]
     ja_sync = sum(1 for it in sim["itens"] if it["status_conciliacao"] == "ja_sincronizado")
     conf = confirmar_conciliacao_mp(novos)
+
+    saldo_real_mp = None
+    saldo_atualizado = False
+    saldo_mp_info = consultar_saldo_real_mp()
+    if saldo_mp_info.get("disponivel") is not None:
+        saldo_real_mp = round(float(saldo_mp_info["disponivel"]), 2)
+        saldo_oikos = round(float(conf.get("saldo_oikos") or 0.0), 2)
+        if abs(saldo_oikos - saldo_real_mp) >= 0.01:
+            ajustar_saldo_para_mp(saldo_real_mp)
+            saldo_atualizado = True
+
     return {
         "status": "ok",
         "importados": conf["importados"],
         "ignorados_duplicados": ja_sync,
         "ignorados_cofrinho": sim["ignorados_cofrinho"],
+        "saldo_real_mp": saldo_real_mp,
+        "saldo_atualizado": saldo_atualizado,
         "itens": novos,
     }
