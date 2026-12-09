@@ -9856,7 +9856,7 @@ async def api_excluir_subcategoria(subcategoria_id: int):
 @app.post("/api/sincronizar/mercadopago")
 async def api_sincronizar_mercadopago(request: Request):
     """Sincroniza movimentações da conta Mercado Pago (Fernanda) via API oficial."""
-    data_inicio = "2026-11-19"
+    data_inicio = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
     data_fim = None
     try:
         body = await request.json()

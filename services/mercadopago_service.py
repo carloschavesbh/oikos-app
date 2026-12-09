@@ -46,12 +46,30 @@ def _eh_transferencia_interna(item: Dict[str, Any], descricao: str) -> bool:
     return any(kw in blob for kw in PALAVRAS_TRANSFERENCIA_INTERNA)
 
 
+def _obter_user_id_mp(token: str) -> str:
+    """Obtém o user_id da conta autenticada via /users/me, com fallback para MP_USER_ID_FERNANDA."""
+    req = urllib.request.Request("https://api.mercadopago.com/users/me", headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "User-Agent": "Oikos-Sync/1.0"
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("id"):
+                return str(data["id"])
+    except Exception:
+        pass
+    return MP_USER_ID_FERNANDA
+
+
 def obter_saldo_real_mp() -> Any:
-    """Consulta o saldo disponível na API do Mercado Pago. Retorna None se 403/404 ou indisponível."""
+    """Consulta o saldo disponível na API do Mercado Pago (/users/me + /mercadopago_account/balance). Retorna None se 403/404 ou indisponível."""
     token = os.getenv("MP_TOKEN_FERNANDA")
     if not token:
         return None
-    url = f"https://api.mercadopago.com/users/{MP_USER_ID_FERNANDA}/mercadopago_account/balance"
+    user_id = _obter_user_id_mp(token)
+    url = f"https://api.mercadopago.com/users/{user_id}/mercadopago_account/balance"
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
@@ -64,6 +82,10 @@ def obter_saldo_real_mp() -> Any:
             if val is None:
                 val = data.get("total_amount")
             return round(float(val), 2) if val is not None else None
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            return None
+        return None
     except Exception:
         return None
 
@@ -106,55 +128,60 @@ def _buscar_pagamentos_mp(data_inicio: str, data_fim: str) -> Dict[str, Any]:
     begin_date = f"{data_inicio}T00:00:00.000-03:00"
     end_date = f"{data_fim}T23:59:59.999-03:00"
 
-    todos_itens: List[Dict[str, Any]] = []
+    user_id = _obter_user_id_mp(token)
+    todos_por_id: Dict[str, Dict[str, Any]] = {}
     ignorados_cofrinho = 0
-    offset = 0
     limit = 50
     max_paginas = 10  # Limite de segurança (até 500 registros por consulta)
 
-    for _ in range(max_paginas):
-        params = urllib.parse.urlencode({
-            "sort": "date_created",
-            "criteria": "desc",
-            "range": "date_created",
-            "begin_date": begin_date,
-            "end_date": end_date,
-            "limit": limit,
-            "offset": offset,
-        })
-        url = f"https://api.mercadopago.com/v1/payments/search?{params}"
-        req = urllib.request.Request(url, headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-            "User-Agent": "Oikos-Sync/1.0"
-        })
+    for filtro_chave in ("collector_id", "payer.id"):
+        offset = 0
+        for _ in range(max_paginas):
+            params = urllib.parse.urlencode({
+                "sort": "date_created",
+                "criteria": "desc",
+                "range": "date_created",
+                "begin_date": begin_date,
+                "end_date": end_date,
+                filtro_chave: user_id,
+                "limit": limit,
+                "offset": offset,
+            })
+            url = f"https://api.mercadopago.com/v1/payments/search?{params}"
+            req = urllib.request.Request(url, headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "User-Agent": "Oikos-Sync/1.0"
+            })
 
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            err_body = e.read().decode("utf-8", errors="ignore")[:300]
-            return {"erro": f"Erro HTTP {e.code} na API do Mercado Pago: {err_body}"}
-        except Exception as e:
-            return {"erro": f"Falha de conexão com Mercado Pago: {e}"}
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                err_body = e.read().decode("utf-8", errors="ignore")[:300]
+                return {"erro": f"Erro HTTP {e.code} na API do Mercado Pago: {err_body}"}
+            except Exception as e:
+                return {"erro": f"Falha de conexão com Mercado Pago: {e}"}
 
-        results = payload.get("results") or []
-        for item in results:
-            if item.get("status") != "approved":
-                continue
-            op_type = item.get("operation_type") or ""
-            if op_type == "partition_transfer":
-                ignorados_cofrinho += 1
-                continue
-            todos_itens.append(item)
+            results = payload.get("results") or []
+            for item in results:
+                if item.get("status") != "approved":
+                    continue
+                op_type = item.get("operation_type") or ""
+                if op_type == "partition_transfer":
+                    ignorados_cofrinho += 1
+                    continue
+                item_id = str(item.get("id") or "")
+                if item_id:
+                    todos_por_id[item_id] = item
 
-        paging = payload.get("paging") or {}
-        total = int(paging.get("total") or 0)
-        offset += limit
-        if not results or offset >= total:
-            break
+            paging = payload.get("paging") or {}
+            total = int(paging.get("total") or 0)
+            offset += limit
+            if not results or offset >= total:
+                break
 
-    return {"itens": todos_itens, "ignorados_cofrinho": ignorados_cofrinho}
+    return {"itens": list(todos_por_id.values()), "ignorados_cofrinho": ignorados_cofrinho}
 
 
 def simular_conciliacao_mp(data_inicio: str, data_fim: str) -> Dict[str, Any]:
@@ -203,7 +230,12 @@ def simular_conciliacao_mp(data_inicio: str, data_fim: str) -> Dict[str, Any]:
         op_type = item.get("operation_type") or ""
         collector = item.get("collector") or {}
         collector_id = str(collector.get("id") or item.get("collector_id") or "")
-        eh_entrada = (collector_id == MP_USER_ID_FERNANDA) and (op_type != "money_transfer")
+        payer = item.get("payer") or {}
+        payer_id = str(payer.get("id") or "")
+        if payer_id == MP_USER_ID_FERNANDA or op_type == "money_transfer":
+            eh_entrada = False
+        else:
+            eh_entrada = (collector_id == MP_USER_ID_FERNANDA)
         tipo = "receita" if eh_entrada else "despesa"
         categoria_sugerida = "Outras Receitas" if eh_entrada else "Outros Gastos"
         descricao = _extrair_descricao_limpa(item, eh_entrada)
@@ -369,10 +401,12 @@ def ajustar_saldo_para_mp(saldo_real_mp: float) -> Dict[str, Any]:
     }
 
 
-def sincronizar_mercadopago(data_inicio: str = "2026-11-19", data_fim: str = None) -> Dict[str, Any]:
+def sincronizar_mercadopago(data_inicio: str = None, data_fim: str = None) -> Dict[str, Any]:
     """Compatibilidade com chamada direta: importa apenas itens com status 'novo' e atualiza saldo real MP."""
     if not data_fim:
         data_fim = datetime.now().strftime("%Y-%m-%d")
+    if not data_inicio:
+        data_inicio = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
     sim = simular_conciliacao_mp(data_inicio, data_fim)
     if sim.get("status") != "ok":
         return sim
@@ -385,11 +419,9 @@ def sincronizar_mercadopago(data_inicio: str = "2026-11-19", data_fim: str = Non
     ja_sync = sum(1 for it in sim["itens"] if it["status_conciliacao"] == "ja_sincronizado")
     conf = confirmar_conciliacao_mp(novos)
 
-    saldo_real_mp = None
+    saldo_real_mp = obter_saldo_real_mp()
     saldo_atualizado = False
-    saldo_mp_info = consultar_saldo_real_mp()
-    if saldo_mp_info.get("disponivel") is not None:
-        saldo_real_mp = round(float(saldo_mp_info["disponivel"]), 2)
+    if saldo_real_mp is not None:
         saldo_oikos = round(float(conf.get("saldo_oikos") or 0.0), 2)
         if abs(saldo_oikos - saldo_real_mp) >= 0.01:
             ajustar_saldo_para_mp(saldo_real_mp)
