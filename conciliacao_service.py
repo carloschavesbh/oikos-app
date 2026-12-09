@@ -331,6 +331,9 @@ def sugerir_classificacao_e_matching(item: Dict[str, Any], transacoes_db: List[D
         data_item = None
 
     for tx in transacoes_db:
+        # Não sugerir transações já conciliadas ou com outro ID externo preenchido
+        if tx.get("conciliado_com_extrato") == 1 or (tx.get("id_externo") is not None and str(tx.get("id_externo")).strip() != ""):
+            continue
         # Match do mesmo tipo financeiro com tolerância de centavos
         if tx["tipo"] == tipo and abs(float(tx["valor"] or 0.0) - val) < 0.05:
             dist_dias = 999
@@ -439,7 +442,7 @@ def processar_previa_importacao(conteudo_bytes: bytes, nome_arquivo: str, conta_
     p_fim = dados_csv["periodo_fim"] or "2026-12-31"
 
     cur.execute("""
-        SELECT id, data, descricao, valor, tipo, categoria, subcategoria, conta, pago, status_pagamento, id_externo
+        SELECT id, data, descricao, valor, tipo, categoria, subcategoria, conta, pago, status_pagamento, id_externo, conciliado_com_extrato
         FROM transacoes
         WHERE data >= ? AND data <= ?
     """, (p_inicio, p_fim))
@@ -630,8 +633,33 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
         motivo = decisao.get("motivo", "")
 
         tx_efetiva = None
+        id_ext = f"mp_{ref_id}" if (ref_id and not str(ref_id).startswith("mp_")) else (ref_id or None)
+
+        if acao in ("novo", "transferencia") and id_ext:
+            cur.execute("SELECT id FROM transacoes WHERE id_externo = ? OR id_externo = ?", (id_ext, ref_id))
+            if cur.fetchone():
+                resumo["ignorados"] += 1
+                status_item = "ignorado"
+                cur.execute("""
+                    UPDATE lote_itens_conciliacao
+                    SET acao_efetiva = 'ignorar', status_conciliacao = 'ignorado', motivo_ignorado = 'ID externo já existente'
+                    WHERE id = ?
+                """, (iid,))
+                continue
 
         if acao == "vincular" and tx_id_escolhido:
+            cur.execute("SELECT conciliado_com_extrato, id_externo FROM transacoes WHERE id = ?", (tx_id_escolhido,))
+            row_tx = cur.fetchone()
+            ja_conc = bool(row_tx and (row_tx[0] == 1 or (row_tx[1] is not None and str(row_tx[1]).strip() != "")))
+            if ja_conc:
+                resumo["pendentes"] += 1
+                status_item = "pendente"
+                cur.execute("""
+                    UPDATE lote_itens_conciliacao
+                    SET acao_efetiva = 'pendente', status_conciliacao = 'pendente', motivo_ignorado = 'Candidato já conciliado com outro ID (requer revisão)'
+                    WHERE id = ?
+                """, (iid,))
+                continue
             # Atualiza transação existente marcando como conciliada e liquidada
             cur.execute("""
                 UPDATE transacoes
@@ -640,9 +668,10 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
                     data_liquidacao = ?,
                     conciliado_com_extrato = 1,
                     lote_importacao_id = ?,
-                    ref_externa = COALESCE(ref_externa, ?)
+                    ref_externa = COALESCE(ref_externa, ?),
+                    id_externo = COALESCE(id_externo, ?)
                 WHERE id = ?
-            """, (dt, lote_id, ref_id, tx_id_escolhido))
+            """, (dt, lote_id, ref_id, id_ext, tx_id_escolhido))
             tx_efetiva = tx_id_escolhido
             resumo["vinculados"] += 1
             status_item = "conciliado"
@@ -653,11 +682,11 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
                 INSERT INTO transacoes (
                     data, data_liquidacao, descricao, valor, tipo, categoria, subcategoria,
                     conta, conta_id, pago, afeta_saldo_bancario, status_pagamento,
-                    lote_importacao_id, conciliado_com_extrato, ref_externa, origem
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pago', ?, 1, ?, ?)
+                    lote_importacao_id, conciliado_com_extrato, ref_externa, id_externo, origem
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'pago', ?, 1, ?, ?, ?)
             """, (
                 dt, dt, desc_final, val, tp, cat_escolhida, subcat_escolhida,
-                conta_nome, conta_id, lote_id, ref_id, f"Extrato {nome_arquivo}"
+                conta_nome, conta_id, lote_id, ref_id, id_ext, f"Extrato {nome_arquivo}"
             ))
             tx_efetiva = cur.lastrowid
             resumo["novos_criados"] += 1
@@ -669,21 +698,23 @@ def aplicar_lote_conciliacao(lote_id: int, decisoes: List[Dict[str, Any]], conn)
                 INSERT INTO transacoes (
                     data, data_liquidacao, descricao, valor, tipo, categoria, subcategoria,
                     conta, conta_id, pago, afeta_saldo_bancario, status_pagamento,
-                    lote_importacao_id, conciliado_com_extrato, ref_externa, origem
+                    lote_importacao_id, conciliado_com_extrato, ref_externa, id_externo, origem
                 ) VALUES (?, ?, ?, ?, 'transferencia', 'Transferência Entre Contas', 'Transferência Interna',
-                    ?, ?, 1, 0, 'pago', ?, 1, ?, ?)
+                    ?, ?, 1, 0, 'pago', ?, 1, ?, ?, ?)
             """, (
-                dt, dt, desc_final, val, conta_nome, conta_id, lote_id, ref_id, f"Extrato {nome_arquivo}"
+                dt, dt, desc_final, val, conta_nome, conta_id, lote_id, ref_id, id_ext, f"Extrato {nome_arquivo}"
             ))
             tx_efetiva = cur.lastrowid
             resumo["transferencias_criadas"] += 1
             status_item = "conciliado"
 
-            # Atualizar saldo do Cofrinho se for "Dinheiro reservado ..." ou "Dinheiro retirado ..."
+            # Sem comprovação de que o cofrinho já reflete a movimentação: não ajustar saldo automaticamente
+            eh_movimento_novo_cofrinho = False
+
             desc_low = desc_final.lower()
             eh_reserva = desc_low.startswith("dinheiro reservado")
             eh_retirada = desc_low.startswith("dinheiro retirado")
-            if eh_reserva or eh_retirada:
+            if (eh_reserva or eh_retirada) and eh_movimento_novo_cofrinho:
                 prefixo_len = len("dinheiro reservado") if eh_reserva else len("dinheiro retirado")
                 nome_cofre = desc_final[prefixo_len:].strip(" :-") or "Cofrinho Mercado Pago"
                 cur.execute("SELECT id, saldo_confirmado FROM cofrinhos WHERE LOWER(nome) = LOWER(?)", (nome_cofre,))
